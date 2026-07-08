@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# marimo
+__marimo__/
+_html_exports/
+
+# Data / results / figures (download data from Zenodo; results/figures are regenerated)
+data/
+results/
+plot/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

@@ -22,6 +22,7 @@ scRITMO-paper-code/
 │   ├── droso_separate.py   #   Drosophila clock neurons
 │   ├── immune.py           #   immune cells (skin)
 │   ├── smfish.py           #   smFISH
+│   ├── smfish_v2.py        #   smFISH desync rerun + twin seeds (Fig 2G / S2 error bars)
 │   ├── flash_3t3.py        #   3T3 FLASH-seq
 │   ├── tempo_comparison.py #   scRITMO vs. TEMPO
 │   ├── sim_*.py            #   simulation studies (attractor / depth / σ_bio / amplitude recovery)
@@ -31,6 +32,7 @@ scRITMO-paper-code/
     ├── paths.py
     ├── FIGURE_*.py         #   one notebook per figure / supplement
     ├── TABLE_genes.py      #   gene-parameter table
+    ├── TABLE_sigmas.py     #   σ decomposition table (mammal + Drosophila)
     └── run_all_figures.sh  #   headless batch regen of every figure
 ```
 
@@ -103,8 +105,8 @@ Download the Zenodo archive and unpack `data/` (and, to skip recomputation,
 | Paper figure | Figure notebook | Producing experiment |
 |---|---|---|
 | Fig 1 / S1 | `FIGURE_1_v2.py`, `FIGURE_1_S_v2.py` | `sim_attractor_depth_v2.py`, `sim_populations_v2_parallel.py`, `sim_amp_recovery_sigmabio.py` |
-| Fig 2 / S2 | `FIGURE_CELLS_FISH.py`, `FIGURE_CELLS_S.py` | `flash_3t3.py` (3T3), `smfish.py` (smFISH) |
-| Fig 3 / S3 | `FIGURE_MAMMAL.py`, `FIGURE_MAMMAL_S.py`, `TABLE_genes.py` | `mammal_separate.py`, `liver_sets.py`, `tempo_comparison.py` |
+| Fig 2 / S2 | `FIGURE_CELLS_FISH.py`, `FIGURE_CELLS_S.py` | `flash_3t3.py` (3T3), `smfish.py` + `smfish_v2.py` (smFISH; Fig 2G reads the `_v2` desync) |
+| Fig 3 / S3 | `FIGURE_MAMMAL.py`, `FIGURE_MAMMAL_S.py`, `TABLE_genes.py`, `TABLE_sigmas.py` | `mammal_separate.py`, `liver_sets.py`, `tempo_comparison.py` |
 | Fig S4 | `FIGURE_IMMUNE.py` | `immune.py` |
 | Fig 4 / S5 | `FIGURE_DROSO.py`, `FIGURE_DROSO_S.py` | `droso_separate.py` |
 

@@ -107,11 +107,19 @@ def _(sc):
     SOFT = True
     KILL_AMPS = False
     RUN_SUFFIX = ("_soft" if SOFT else "") + ("" if KILL_AMPS else "_nokillamps")
+    # ===== panel C cluster switch (v3) =====
+    # Which cluster illustrates the LD->DD phase advance in panel C. Advance is
+    # the DD-minus-LD circular-mean shift; n is DD+LD cells.
+    # 'LNd_NPF'    -> +3.4 h (DD 1.53 h vs LD -1.86 h), n=184. Largest advance
+    #                 among the well-sampled clusters, and also shown in E/F.
+    # 'DN1p_CNMa'  -> +3.2 h (DD 3.45 h vs LD 0.28 h) but only n=51 cells.
+    # 'DN1p_Rh7'   -> the v1/v2 choice: only +2.3 h, n=148.
+    PANEL_C_CELLTYPE = "LNd_NPF"
     path = main_path + "data/DROSOPHILA/MA_2021_DRO/"
     path_params = main_path + "data/params_g/DROSOPHILA/"
     plot_path = main_path + "plot/DROSOPHILA/separate/"
     adata = sc.read_h5ad(path + "021225_MA_2021.h5ad")
-    return RUN_SUFFIX, adata, path_params, result_path
+    return PANEL_C_CELLTYPE, RUN_SUFFIX, adata, path_params, result_path
 
 
 @app.cell
@@ -130,40 +138,16 @@ def _(adata_1):
 
 @app.cell
 def _(plt):
-    WIDTH = 36
+
     layout = []
-    # HEIGHT = 6
-    # for y in range(HEIGHT):
-    #     if y < 2:
-    #         row = ["A"] + ["B"] + ["B"]
-    #     elif y < 2:
-    #         row = ["D"] + ["E1"] + ["E2"]
-    #     elif y == 3:
-    #         row = ["D"] + ["E3"] + ["E4"]
-    #     elif y > 3:
-    #         row = ["F"] + ["G"] + ["H"]
-    #     layout.append(row)
-    HEIGHT = 8
-    for y in range(HEIGHT):
-        if y < 2:
-            row = ['A'] * 2 + ['B'] * 2 + ['B'] * 2
-        elif y < 4:
-            row = ['C'] * 2 + ['B'] * 2 + ['B'] * 2
-        elif y == 4:
-            row = ['D'] * 2 + ['E1'] * 2 + ['E2'] * 2
-        elif y == 5:
-            row = ['D'] * 2 + ['E3'] * 2 + ['E4'] * 2
-        elif y > 3:
-            row = ['F'] * 3 + ['G'] * 3
-        layout.append(row)
-    fig, axs = plt.subplot_mosaic(layout, figsize=(12, 15), constrained_layout=True, per_subplot_kw={'A': {'projection': 'polar'}, 'B': {'projection': 'polar'}})
+    layout = [['A'] + ['B'] + ['B'],['C'] + ['B'] + ['B'],['D'] + ['E'] + ['F']]
+    # layout = [['A']*2 + ['B']*2 + ['B']*2,['C']*3 + ['D']*3,['E']*3 + ['F']*3 ]
+
+    fig, axs = plt.subplot_mosaic(layout, figsize=(12, 10), constrained_layout=True, per_subplot_kw={'A': {'projection': 'polar'}, 'B': {'projection': 'polar'}})
     for _i, (_key, _ax) in enumerate(sorted(axs.items())):
         _label = _key
-    # # Force aspect ratio for E panels
-    # for key in ["E1", "E2", "E3", "E4"]:
-    #     axs[key].set_aspect("equal", adjustable="box")
-    # 2. Label the empty axes FIRST
         _ax.text(-0.05, 1.05, _label, transform=_ax.transAxes, fontsize=20, fontweight='bold', va='bottom', ha='right')  # You can customize the letter list if keys aren't 'A', 'B', 'C'  # Or string.ascii_uppercase[i]
+    fig
     return axs, fig
 
 
@@ -204,14 +188,6 @@ def _(params_g_ref):
     nonlog_means = 10 ** (log_means)
 
 
-    # ax = axs["B"]
-    # ax.clear()
-    # sns.barplot(x=nonlog_means.index, y=nonlog_means.values, ax=ax)
-    # ax.set_xticklabels(ax.get_xticklabels(), rotation=90)
-    # ax.set_xlabel("Gene")
-    # ax.set_ylabel("log10(mean)")
-    # ax.set_yscale("log")
-    # ax.set_title("log10 Mean Expression")
 
     # fig
     return
@@ -271,12 +247,6 @@ def _(adata_1, ccg, np):
     # plt.show()
     # sns.barplot(data=adata.obs, x="celltype", y="Circadian Counts", hue="celltype")
     adata_1.obs['Circadian Counts Unspliced'] = ccounts_u
-    return (ccounts,)
-
-
-@app.cell
-def _(ccounts):
-    ccounts.mean()
     return
 
 
@@ -399,12 +369,6 @@ def _(
         dry_params,
         nice_set_names,
     )
-
-
-@app.cell
-def _(df_concat, sns):
-    sns.boxplot(data=df_concat, x="set_type", y="MAE", hue="condition", showfliers=False)
-    return
 
 
 @app.cell
@@ -551,14 +515,6 @@ def _(
     df_polar_plot["celltype"] = get_celltype(df_polar_plot["context"])
     df_polar_plot["condition"] = get_condition(df_polar_plot["context"])
     df_polar_plot["celltype_family"] = df_polar_plot["celltype"].map(celltype_family_map)
-
-
-    # sr.polar_plot_shifts(angle=np.pi / 2)
-    # # plt.scatter(shift_y, lambda_y_rescaled, s=100)
-    # sns.scatterplot(data=df_polar_plot, x="shift", y="lambda", hue="celltype_family", s=200)
-    # sr.scatter_with_labels(shift_y, lambda_y, organ_celltype_name, fontsize=8, adjust=True)
-
-    # plt.savefig(plot_path + "context_plot.pdf", dpi=300)
     return (df_polar_plot,)
 
 
@@ -566,6 +522,27 @@ def _(
 def _(condition_map, df_polar_plot):
     df_polar_plot["Condition"] = df_polar_plot["condition"].map(condition_map)
     df_polar_plot["Cell-type Family"] = df_polar_plot["celltype_family"]
+    return
+
+
+@app.cell
+def _():
+    # _ax = axs['B']
+    # _ax.clear()
+    # sr.polar_plot_shifts(angle= np.pi, title='', show_radial_grid=False, show_angular_grid=True, ax=_ax, xtick_fontsize=6, ytick_fontsize=5)
+    # sns.scatterplot(data=df_polar_plot, x='shift', y='lambda', hue='Cell-type Family', palette=custom_colors, style='Condition', markers=['D', 'o'], s=15, alpha=0.7, edgecolor='black', ax=_ax)
+    # for ct in df_polar_plot.celltype:
+    #     mask = df_polar_plot.celltype == ct
+    #     points_to_join = df_polar_plot[mask][['shift', 'lambda']]
+    #     _ax.plot(points_to_join['shift'].values, points_to_join['lambda'].values, color='gray', alpha=0.5, linewidth=1, zorder=0, linestyle='dotted')
+    # _df_labels = df_polar_plot[df_polar_plot['condition'] == 'CT']
+    # _df_labels['celltype_name'] = _df_labels['celltype'].map(lambda s: transform_string(s))
+    # adjust_polar_text(df=_df_labels, theta_col='shift', r_col='lambda', label_col='celltype_name', ax=_ax, expand_points=(2, 2), arrowprops=dict(arrowstyle='-', color='black', lw=0.5), fontsize=6.5)
+    # _ax.set_xlabel('')
+    # _ax.set_ylabel('')
+    # _ax.legend(fontsize=6, title_fontsize=6,)
+
+    # fig  # dotted line  # Push hard away from points  # force_text=(1.0, 1.0),  # Nudge text away from overlaps  # , loc="lower right")
     return
 
 
@@ -626,38 +603,38 @@ def _(df_polar_plot, rh):
     )
     df_collapsed["delta_shift_h"] = df_collapsed["delta shift"] * rh
     df_collapsed
-    return (df_collapsed,)
-
-
-@app.cell
-def _(custom_colors, df_collapsed, plt, sns):
-    sns.barplot(
-        data=df_collapsed,
-        x="celltype",
-        y="delta_shift_h",
-        hue="celltype_family",
-        palette=custom_colors,
-    )
-
-    plt.ylabel("Phase Shift (ZT - CT) [h]")
-    plt.xticks(rotation=90)
     return
 
 
 @app.cell
-def _(custom_colors, df_collapsed, good_ct, plt, sns):
-    mask_goodct = df_collapsed.celltype.isin(good_ct)
+def _():
+    # sns.barplot(
+    #     data=df_collapsed,
+    #     x="celltype",
+    #     y="delta_shift_h",
+    #     hue="celltype_family",
+    #     palette=custom_colors,
+    # )
 
-    sns.barplot(
-        data=df_collapsed[mask_goodct],
-        x="celltype",
-        y="delta_shift_h",
-        hue="celltype_family",
-        palette=custom_colors,
-    )
+    # plt.ylabel("Phase Shift (ZT - CT) [h]")
+    # plt.xticks(rotation=90)
+    return
 
-    plt.ylabel("Phase Shift (ZT - CT) [h]")
-    plt.xticks(rotation=90)
+
+@app.cell
+def _():
+    # mask_goodct = df_collapsed.celltype.isin(good_ct)
+
+    # sns.barplot(
+    #     data=df_collapsed[mask_goodct],
+    #     x="celltype",
+    #     y="delta_shift_h",
+    #     hue="celltype_family",
+    #     palette=custom_colors,
+    # )
+
+    # plt.ylabel("Phase Shift (ZT - CT) [h]")
+    # plt.xticks(rotation=90)
     return
 
 
@@ -677,30 +654,6 @@ def _(mo):
     mo.md(r"""
     # gene phase shifts
     """)
-    return
-
-
-@app.cell
-def _():
-    # mask_ct = df_res.celltype == "DN1p_Rh7"
-    # mask_time = df_res.ext_time_hours == 10.0
-    # mask_ZT = df_res.condition == "ZT"
-    # mask_CT = df_res.condition == "CT"
-    # mask_ZT = mask_ct & mask_time & mask_ZT
-    # mask_CT = mask_ct & mask_time & mask_CT
-
-    # print(mask_ZT.sum())
-    # print(mask_CT.sum())
-
-    # phases_ZT = df_res["pred_phase"][mask_ZT].values
-    # phases_CT = df_res["pred_phase"][mask_CT].values
-
-    # sns.kdeplot(phases_ZT, alpha=0.5, label="ZT")
-    # sns.kdeplot(phases_CT, alpha=0.5, label="CT")
-    # plt.legend()
-
-
-    # df_res.head()
     return
 
 
@@ -741,120 +694,14 @@ def _(good_ct):
 
 
 @app.cell
-def _(axs, df_res, fig, plot_celltype_scatter):
+def _(PANEL_C_CELLTYPE, axs, df_res, fig, plot_celltype_scatter):
     _ax = axs['C']
     _ax.clear()
-    plot_celltype_scatter(df_res, 'DN1p_Rh7', ax=_ax)
+    plot_celltype_scatter(df_res, PANEL_C_CELLTYPE, ax=_ax)
     _ax = axs['D']
     _ax.clear()
     plot_celltype_scatter(df_res, 's-LNv', ax=_ax, legend=False)
     fig
-    return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    # Panel E
-    """)
-    return
-
-
-@app.cell
-def _(np, plt, sr):
-    def double_circadian_plot(adata, phase, g, celltype, n_bins=None, s=50, ax=None, alpha=0.5, legend=True, ax_labels=True):
-        celltype_mask = adata.obs['celltype'] == celltype
-        print(f'Number of cells in {celltype}: {np.sum(celltype_mask)}')
-        adata = adata[celltype_mask]
-        phase = phase[celltype_mask]
-        LD_mask = adata.obs['condition2'] == 'LD'
-        DD_mask = adata.obs['condition2'] == 'DD'
-        # use the `ax` parameter, NOT `_ax` (marimo mangles underscore names in functions)
-        if ax is None:
-            fig, ax = plt.subplots()
-        sr.plot_circadian_data(adata=adata[LD_mask], phis=phase[LD_mask], g=g, layer='s_norm', n_bins=n_bins, s=s, label='LD', ax=ax, c='tab:orange', alpha=alpha)
-        sr.plot_circadian_data(adata=adata[DD_mask], phis=phase[DD_mask], g=g, layer='s_norm', n_bins=n_bins, s=s, label='DD', ax=ax, c='tab:blue', alpha=alpha)
-        title = f'Gene: {g}'
-        if celltype is not None:
-            title = title + f', {celltype}'
-        ax.set_title(title)
-        ax.legend(title='Condition')
-        if not legend:
-            ax.legend_.remove()
-        ax.set_xlabel('Binned Inferred Phase [h]')
-        ax.set_ylabel('Binned Normalized Expression')
-        if not ax_labels:
-            ax.set_xlabel('')
-            ax.set_ylabel('')
-        ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda x, p: f'{x:.1e}'))
-        ax.tick_params(axis='y', labelsize=8, rotation=45)
-
-    return (double_circadian_plot,)
-
-
-@app.cell
-def _(adata_1, ccg, df_res, double_circadian_plot, np, plt):
-    _good_g_2_show = ['Argk1', 'vri', 'chn', 'tim']
-    pred_phase = df_res['pred_phase'].loc[adata_1.obs.index].values
-    ct1, ct2 = ('DN1p_Rh7', 's-LNv')
-    g = np.random.choice(ccg)
-    figg, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 6), constrained_layout=True)
-    double_circadian_plot(adata=adata_1, phase=pred_phase, g=g, celltype=ct1, n_bins=6, s=20, ax=ax1, alpha=0.8)
-    double_circadian_plot(adata=adata_1, phase=pred_phase, g=g, celltype=ct2, n_bins=6, s=20, ax=ax2, alpha=0.8, ax_labels=False)
-    return ct1, ct2, pred_phase
-
-
-@app.cell
-def _(adata_1, axs, ct1, ct2, double_circadian_plot, fig, pred_phase):
-    gene = 'tim'
-    _ax = axs['E1']
-    _ax.clear()
-    double_circadian_plot(adata=adata_1, phase=pred_phase, g=gene, celltype=ct1, n_bins=6, s=20, ax=_ax, alpha=0.8, legend=True, ax_labels=True)
-    _ax = axs['E2']
-    _ax.clear()
-    double_circadian_plot(adata=adata_1, phase=pred_phase, g=gene, celltype=ct2, n_bins=6, s=20, ax=_ax, alpha=0.8, legend=False, ax_labels=False)
-    _ax.set_xlabel('Binned Inferred Phase [h]')
-    gene = 'Clk'
-    _ax = axs['E3']
-    _ax.clear()
-    double_circadian_plot(adata=adata_1, phase=pred_phase, g=gene, celltype=ct1, n_bins=6, s=20, ax=_ax, alpha=0.8, legend=False, ax_labels=False)
-    _ax.set_xlabel('Binned Inferred Phase [h]')
-    _ax = axs['E4']
-    _ax.clear()
-    double_circadian_plot(adata=adata_1, phase=pred_phase, g=gene, celltype=ct2, n_bins=6, s=20, ax=_ax, alpha=0.8, legend=False, ax_labels=False)
-    _ax.set_xlabel('Binned Inferred Phase [h]')
-    fig
-    return
-
-
-@app.cell
-def _():
-    # CT = "s-LNv"
-
-
-    # for i, gene in enumerate(good_g_2_show):
-    #     ax = axs[f"G{i+1}"]
-    #     ax.clear()
-
-    #     double_circadian_plot(
-    #         adata=adata,
-    #         phase=pred_phase,
-    #         g=gene,
-    #         n_bins=6,
-    #         s=20,
-    #         ax=ax,
-    #         alpha=0.8,
-    #         celltype=CT,
-    #     )
-    #     ax.set_xlabel("")
-    #     if i + 1 == 1:
-    #         ax.set_ylabel("Normalized expression")
-    #         ax.legend(fontsize=8, title_fontsize=10)
-    #         ax.set_xlabel("Binned Inferred Phase [h]")
-    #     else:
-    #         ax.set_ylabel("")
-    #         ax.legend_.remove()
-    # # fig
     return
 
 
@@ -890,9 +737,9 @@ def _():
 
 @app.cell
 def _(axs, custom_colors, df_res_, fig, sr):
-    _ax = axs['F']
+    _ax = axs['E']
     _ax.clear()
-    sr.plot_dual_layer_hatch(data=df_res_, x='celltype', y='MAE', hue='condition2', color_col='celltype_family', palette=custom_colors, kind='box', ax=_ax, hue_order=['LD', 'DD'], showfliers=False, xticks_col='celltype_name', rotation=30, show_color_legend=False)
+    sr.plot_dual_layer_hatch(data=df_res_, x='celltype', y='MAE', hue='condition2', color_col='celltype_family', palette=custom_colors, kind='box', ax=_ax, hue_order=['LD', 'DD'], showfliers=False, xticks_col='celltype_name', rotation="breakline", show_color_legend=False)
     _ax.set_ylabel('AE [h]')
     fig  # The binary split (Light/Dark)  # The base color category  # Your color dict  # <--- Box mode  # Explicit order ensures Light/Dark logic matches  # kwargs passed to seaborn
     return
@@ -986,12 +833,6 @@ def _(condition_map, des_means):
 
 
 @app.cell
-def _(set_type_1):
-    set_type_1
-    return
-
-
-@app.cell
 def _(
     axs,
     celltype_family_map,
@@ -1004,9 +845,9 @@ def _(
     set_type_1,
     sr,
 ):
-    _ax = axs['G']
+    _ax = axs['F']
     _ax.clear()
-    sigma_bio_errorbars = False
+    sigma_bio_errorbars = True
     des_means_1 = des_means_dict[set_type_1].copy()
     des_means_1['context'] = des_means_1.index
     des_means_1['context_names'] = clean_context_names(des_means_1.index)
@@ -1016,7 +857,7 @@ def _(
     good_ct_desync = [ct for ct in good_ct if ct != 'DN1p']
     des_means_1 = des_means_1[des_means_1['celltype'].isin(good_ct_desync)].copy()
     des_means_1['condition2'] = des_means_1['condition'].map(condition_map)
-    sr.plot_dual_layer_hatch(data=des_means_1, x='celltype_names', y='Bio_cSTD', hue='condition2', color_col='celltype_family', palette=custom_colors, kind='bar', ax=_ax, hue_order=['LD', 'DD'], rotation=30, show_color_legend=False)
+    sr.plot_dual_layer_hatch(data=des_means_1, x='celltype_names', y='Bio_cSTD', hue='condition2', color_col='celltype_family', palette=custom_colors, kind='bar', ax=_ax, hue_order=['LD', 'DD'], rotation="breakline", show_color_legend=False)
     _ax.set_ylabel('$\\sigma_{\\text{bio}}$ [h]')
     if sigma_bio_errorbars:
         for _i, bar in enumerate(_ax.patches):
@@ -1046,7 +887,7 @@ def _(axs):
 
 
 @app.cell
-def _(axs, fig, os):
+def _(axs, os):
     import sys as _sys
     _HERE = os.path.dirname(os.path.abspath(__file__))
     if _HERE not in _sys.path:
@@ -1067,8 +908,8 @@ def _(axs, fig, os):
         for a in axs.values():
             a.set_visible(False)
         _ax.set_visible(True)
-        fig.savefig(os.path.join(path_felix, f'panel_{_key}.png'), dpi=300, bbox_inches='tight', pad_inches=0.15, facecolor=fig.get_facecolor())
-        print(f'Saved panel_{_key}.png')
+        # fig.savefig(os.path.join(path_felix, f'panel_{_key}.png'), dpi=300, bbox_inches='tight', pad_inches=0.15, facecolor=fig.get_facecolor())
+        # print(f'Saved panel_{_key}.png')
     for a in axs.values():
         a.set_visible(True)
     for txt in label_texts:
@@ -1077,7 +918,7 @@ def _(axs, fig, os):
 
 
 @app.cell
-def _(fig):
+def _(axs, fig):
     from scritmo.plot.panels_plot_helpers import (
         update_paper_figure,
         labels_panels_mosaic,
@@ -1090,101 +931,16 @@ def _(fig):
         _sys.path.insert(0, _HERE)
     from paths import REPO as _main_path
 
+    # panel C cluster (PANEL_C_CELLTYPE) is named in the caption in 8_figure_legends.tex.
     figurename = "FIGURE_DROSO"
 
     # labels_panels_mosaic(axs)
-    # labels_panels_mosaic(axs, unbold=False)
+    labels_panels_mosaic(axs, unbold=False)
     save_files(fig, figurename, path=_main_path + "plot/FIGURES/")
     filename = figurename + ".pdf"
 
     # update_paper_figure(fig, filename)
     fig
-    return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    # scatter plots
-    """)
-    return
-
-
-@app.cell
-def _():
-    # n_bins = 6
-    # alpha = 0.6
-
-    # for g in ["Thor", "Hug", "CG16812", "Pal1"]:
-    #     # for g in params_g_ref.index:
-    #     # double plot side by side
-    #     figg, (ax_1, ax_2) = plt.subplots(1, 2, figsize=(12, 5))
-
-    #     double_circadian_plot(
-    #         adata=adata,
-    #         phase=true_phase,
-    #         g=g,
-    #         n_bins=n_bins,
-    #         s=50,
-    #         ax=ax_1,
-    #         alpha=alpha,
-    #         celltype="s-LNv",
-    #     )
-    #     ax_1.set_xlabel(f"External phase [h]")
-    #     double_circadian_plot(
-    #         adata=adata,
-    #         phase=pred_phase,
-    #         g=g,
-    #         n_bins=n_bins,
-    #         s=50,
-    #         ax=ax_2,
-    #         alpha=alpha,
-    #         celltype="s-LNv",
-    #     )
-    #     ax_2.set_xlabel(f"Predicted phase [h]")
-    return
-
-
-@app.cell
-def _():
-    _good_g_2_show = ['Argk1', 'vri', 'chn', 'tim']
-    return
-
-
-@app.cell
-def _():
-    # n_bins = 6
-    # alpha = 0.6
-    # CT = "DN1p_Rh7"
-
-    # # for g in ["tim", "per", "vri", "Clk"]:
-    # for g in params_g_ref.index:
-    #     # double plot side by side
-    #     figg, (ax_1, ax_2) = plt.subplots(1, 2, figsize=(12, 5))
-
-    #     double_circadian_plot(
-    #         adata=adata,
-    #         phase=true_phase,
-    #         g=g,
-    #         n_bins=n_bins,
-    #         s=50,
-    #         ax=ax_1,
-    #         alpha=alpha,
-    #         celltype=CT,
-    #     )
-    #     ax_1.set_xlabel(f"External phase [h]")
-
-    #     double_circadian_plot(
-    #         adata=adata,
-    #         phase=pred_phase,
-    #         g=g,
-    #         n_bins=n_bins,
-    #         s=50,
-    #         ax=ax_2,
-    #         alpha=alpha,
-    #         celltype=CT,
-    #     )
-    #     ax_2.set_xlabel(f"Predicted phase [h]")
     return
 
 

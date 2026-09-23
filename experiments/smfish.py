@@ -52,20 +52,6 @@ def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument(
-        "--rao",
-        action="store_true",
-        help="use the analytic Cramér–Rao technical floor (phase-stratified, R1-4) "
-        "for the desync decomposition; writes desync_rao_<phase>.csv (the default "
-        "simulation-twin desync.csv is not overwritten)",
-    )
-    ap.add_argument(
-        "--rao-phase",
-        dest="rao_phase",
-        choices=["map", "ext_time"],
-        default="map",
-        help="per-cell CRB phase: 'map' (phase-stratified, the fix) or 'ext_time'",
-    )
     args = ap.parse_args()
 
     data_path = REPO + "data/smFISH/"
@@ -116,8 +102,6 @@ def main():
         pickle.dump(cmodel, f)
 
     # --- desynchrony decomposition (sigma_data / sigma_tech / sigma_bio) ---
-    # default = simulation twin (sigma_tech_method='simulation'); --rao swaps in the analytic
-    # Cramér–Rao phase-stratified floor and writes a separate file (twin desync.csv untouched).
     desync_df = cmodel.estimate_phase_desynchrony(
         adata=adata,
         ext_phase=ext_phase,
@@ -128,15 +112,14 @@ def main():
         library_size_vec=library_size_vec,
         # seed=5,
         device=device,
-        sigma_tech_method=("cramer_rao" if args.rao else "simulation"),
-        rao_phase=args.rao_phase,
+        sigma_tech_method="simulation",
         # circular mean (not point estimate) for the simulated twin's population means
         # -> better-matched technical floor at synchronized timepoints (avoids sigma_tech
         # overshooting sigma_data and forcing sigma_bio to 0/NaN there).
         use_circular_mean=True,
         n_sim_runs=5,
     )
-    out_name = (f"desync_rao_{args.rao_phase}" if args.rao else "desync") + NOKILL
+    out_name = "desync" + NOKILL
     desync_df.to_csv(result_path + out_name + ".csv")
 
     print(f"\n SUCCESS -> {result_path}{{smFISH_results2{NOKILL},{out_name}}}.csv \n")

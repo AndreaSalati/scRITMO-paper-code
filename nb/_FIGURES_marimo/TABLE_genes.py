@@ -128,13 +128,18 @@ def _(cr, good_ct):
         for _cell in ['A1', 'A2']:  # Excel sheet names have a 31-character limit
             _sheet[_cell].font = Font(bold=True)
             _sheet[_cell].fill = PatternFill(start_color='D3D3D3', end_color='D3D3D3', fill_type='solid')
-        for _col_idx, _col_name in enumerate(params.columns, 1):
+        _gene_cell = _sheet.cell(row=4, column=1)
+        _gene_cell.value = 'Gene'
+        _gene_cell.font = Font(bold=True)
+        _gene_cell.fill = PatternFill(start_color='E0E0E0', end_color='E0E0E0', fill_type='solid')
+        for _col_idx, _col_name in enumerate(params.columns, 2):
             _cell = _sheet.cell(row=4, column=_col_idx)  # Add header information
             _cell.value = _col_name
             _cell.font = Font(bold=True)
             _cell.fill = PatternFill(start_color='E0E0E0', end_color='E0E0E0', fill_type='solid')
-        for _row_idx, (_, _row_data) in enumerate(params.iterrows(), 5):
-            for _col_idx, _value in enumerate(_row_data, 1):
+        for _row_idx, (_gene_name, _row_data) in enumerate(params.iterrows(), 5):
+            _sheet.cell(row=_row_idx, column=1).value = _gene_name
+            for _col_idx, _value in enumerate(_row_data, 2):
                 _sheet.cell(row=_row_idx, column=_col_idx).value = _value  # Format headers
         _sheet.column_dimensions['A'].width = 25
         _sheet.column_dimensions['B'].width = 40
@@ -230,18 +235,24 @@ def _(Font, PatternFill, Workbook, params_g_droso):
     _wb = Workbook()
     _sheet = _wb.active
     _sheet.title = 'Drosophila_brain'
-    for _col_idx, _col_name in enumerate(params_g_droso.columns, 1):
+    _gene_cell = _sheet.cell(row=1, column=1)
+    _gene_cell.value = 'Gene'
+    _gene_cell.font = Font(bold=True)
+    _gene_cell.fill = PatternFill(start_color='E0E0E0', end_color='E0E0E0', fill_type='solid')
+    for _col_idx, _col_name in enumerate(params_g_droso.columns, 2):
     # Write column headers
         _cell = _sheet.cell(row=1, column=_col_idx)
         _cell.value = _col_name
         _cell.font = Font(bold=True)
         _cell.fill = PatternFill(start_color='E0E0E0', end_color='E0E0E0', fill_type='solid')
-    for _row_idx, (_, _row_data) in enumerate(params_g_droso.iterrows(), 2):
-        for _col_idx, _value in enumerate(_row_data, 1):
+    for _row_idx, (_gene_name, _row_data) in enumerate(params_g_droso.iterrows(), 2):
+        _sheet.cell(row=_row_idx, column=1).value = _gene_name
+        for _col_idx, _value in enumerate(_row_data, 2):
     # Write DataFrame rows
             _sheet.cell(row=_row_idx, column=_col_idx).value = _value
-    for _col_idx, _col_name in enumerate(params_g_droso.columns, 1):
+    for _col_idx, _col_name in enumerate(params_g_droso.columns, 2):
         _sheet.column_dimensions[_sheet.cell(row=1, column=_col_idx).column_letter].width = 20
+    _sheet.column_dimensions['A'].width = 20
     _output_path = 'Drosophila_brain.xlsx'
     # Adjust column widths
     # Save the workbook

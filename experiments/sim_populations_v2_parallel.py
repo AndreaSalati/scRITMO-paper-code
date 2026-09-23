@@ -71,7 +71,7 @@ def _run_condition(task):
     d = estimate_desync(
         res["cmodel"], adata, ext_phase=adata.obs["true_phase"].values,
         n_sim_runs=cfg["n_sim_runs"], device=cfg["device"],
-        sigma_tech_method=cfg["sigma_tech_method"], rao_phase=cfg["rao_phase"],
+        sigma_tech_method="simulation",
         library_size_vec=np.full(n_cells, float(depth)),
         posterior_cell_chunk=cfg["posterior_cell_chunk"],   # cap twin posterior GPU memory
                                                             # (n_cells * n_sim_runs twin cells) so
@@ -159,20 +159,16 @@ def main():
     ap.add_argument("--workers", type=int, default=5, help="parallel worker processes")
     ap.add_argument("--seed", type=int, default=None,
                     help="base seed (per-condition seed = base + index); random if omitted")
-    ap.add_argument("--rao", action="store_true",
-                    help="use the analytic Cramér–Rao technical floor (phase-stratified, R1-4) "
-                         "instead of the simulation twin; writes *_rao_<phase>.csv (twin run kept)")
     ap.add_argument("--harmonic", action="store_true",
                     help="ALSO compute the phase-resolved 'harmonic' technical floor from the same "
                          "trained model (shared inference) and emit parallel *_harmonic columns; "
                          "writes *_harmonic.csv. Compare vs the single-phi simulation floor.")
-    ap.add_argument("--n-grid", type=int, default=12,
-                    help="(harmonic) number of common-phase grid points over [0, 2pi)")
+    ap.add_argument("--n-grid", type=int, default=24,
+                    help="(harmonic) number of common-phase grid points over [0, 2pi). Raised "
+                         "12 -> 24 on 2026-08-11 with the wider harmonic_orders=(1,2,3) floor "
+                         "basis (7 coefficients), so the OLS is not over-parametrised.")
     ap.add_argument("--n-cells-per-gridpoint", type=int, default=1000,
                     help="(harmonic) twin cells simulated per grid point")
-    ap.add_argument("--rao-phase", dest="rao_phase", choices=["map", "ext_time"], default="map",
-                    help="per-cell CRB phase: 'map' (phase-stratified, the fix) or 'ext_time' "
-                         "(sample mean, mimics the population-level floor)")
     args = ap.parse_args()
 
     base_seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "little") % (2**31)
@@ -184,20 +180,14 @@ def main():
                n_theta_post=args.n_theta_post, k_beta=args.k_beta, dispersion=args.dispersion,
                device=args.device, kill_amps=args.kill_amps,
                posterior_cell_chunk=args.posterior_cell_chunk,
-               sigma_tech_method=("cramer_rao" if args.rao else "simulation"),
-               rao_phase=args.rao_phase,
                harmonic=args.harmonic, n_grid=args.n_grid,
                n_cells_per_gridpoint=args.n_cells_per_gridpoint)
-    suffix = (f"_rao_{args.rao_phase}" if args.rao else "") \
-        + ("_harmonic" if args.harmonic else "") \
+    suffix = ("_harmonic" if args.harmonic else "") \
         + ("" if args.kill_amps else "_nokillamps")
     if args.harmonic:
         print(f">>> harmonic floor ON (n_grid={args.n_grid}, "
               f"n_cells_per_gridpoint={args.n_cells_per_gridpoint}); computed alongside the "
               f"simulation floor from the same model; outputs suffixed '{suffix}'")
-    if args.rao:
-        print(f">>> Cramér–Rao technical floor (rao_phase={args.rao_phase}); "
-              f"outputs suffixed '{suffix}' (simulation twin run not overwritten)")
     if not args.kill_amps:
         print(f">>> kill_amps=False: keeping template amplitudes; outputs suffixed '{suffix}'")
 

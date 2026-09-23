@@ -193,7 +193,7 @@ def _(axs, df_plot, fig, label_fontsize, sd_u, sns, tick_fontsize):
     # Map to your dictionary
     sns.lineplot(data=df_plot, x='true_phase_binned', y='circadian_counts', hue='seq_depth', palette=color_dict, ax=_ax)
     _ax.set_xlabel('True Phase [h]', fontsize=label_fontsize)
-    _ax.set_ylabel('Circadian Counts (12 genes)', fontsize=label_fontsize)
+    _ax.set_ylabel('Circadian Counts (15 genes)', fontsize=label_fontsize)
     _ax.axvline(x=21, color='k', linestyle='--', alpha=0.5, label='attractor')
     _ax.legend(title='Seq. Depth', title_fontsize=10, fontsize=10)
     _ax.tick_params(axis='both', labelsize=tick_fontsize)

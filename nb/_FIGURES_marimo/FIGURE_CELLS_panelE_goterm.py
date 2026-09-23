@@ -152,8 +152,9 @@ def assign_categories(df):
 
 # ───────────────────────── gene-label placement strategies ─────────────────────
 # Each strategy receives the polar `ax`, a list of label records (gene/theta/r/
-# color/fw) and the radial axis limit, and draws the gene names. Selected via the
-# `labels=` arg of plot_panel_E so the different placements can be compared:
+# color/fw), the radial axis limit and the gene-label font size, and draws the
+# gene names. Selected via the `labels=` arg of plot_panel_E so the different
+# placements can be compared:
 #   "default"               radial offset + straight connector (original)
 #   "adjusttext"            adjustText run directly on the polar axis (naive)
 #   "adjusttext_cartesian"  adjustText on a size-matched Cartesian twin, mapped
@@ -161,7 +162,7 @@ def assign_categories(df):
 #   "polar"                 scritmo.plot.utils.adjust_polar_text (Andrea's helper)
 #   "ring"                  push labels onto the outer rim, de-collided in angle
 #   "none"                  no labels
-LABEL_FONTSIZE = 6.5
+LABEL_FONTSIZE = 6.5  # default; override per-call with plot_panel_E(label_fontsize=...)
 
 
 def _label_records(df, label_genes, cat_style):
@@ -184,7 +185,7 @@ def _label_records(df, label_genes, cat_style):
     return recs
 
 
-def _labels_default(ax, recs, r_max, r_offset=0.35):
+def _labels_default(ax, recs, r_max, fontsize=LABEL_FONTSIZE, r_offset=0.35):
     for d in recs:
         r_txt = min(d["r"] + r_offset, r_max - 0.05)
         ax.plot(
@@ -192,19 +193,19 @@ def _labels_default(ax, recs, r_max, r_offset=0.35):
             color="#aaaaaa", lw=0.4, zorder=8, solid_capstyle="round",
         )
         ax.text(
-            d["theta"], r_txt, d["gene"], fontsize=LABEL_FONTSIZE,
+            d["theta"], r_txt, d["gene"], fontsize=fontsize,
             fontstyle="italic", color=d["color"], fontweight=d["fw"],
             ha="center", va="bottom", zorder=11,
         )
 
 
-def _labels_adjusttext(ax, recs, r_max):
+def _labels_adjusttext(ax, recs, r_max, fontsize=LABEL_FONTSIZE):
     """Naive: let adjustText move text in the polar (theta, r) data space."""
     from adjustText import adjust_text
 
     texts = [
         ax.text(
-            d["theta"], d["r"], d["gene"], fontsize=LABEL_FONTSIZE,
+            d["theta"], d["r"], d["gene"], fontsize=fontsize,
             fontstyle="italic", color=d["color"], fontweight=d["fw"],
             ha="center", va="center", zorder=11,
         )
@@ -217,7 +218,7 @@ def _labels_adjusttext(ax, recs, r_max):
     )
 
 
-def _labels_adjusttext_cartesian(ax, recs, r_max):
+def _labels_adjusttext_cartesian(ax, recs, r_max, fontsize=LABEL_FONTSIZE):
     """Project to a size-matched Cartesian twin, run adjustText, map back to polar.
 
     Same idea as adjust_polar_text but keeps the per-gene colour / weight styling.
@@ -247,7 +248,7 @@ def _labels_adjusttext_cartesian(ax, recs, r_max):
         va = "bottom" if yi >= 0 else "top"
         texts.append(
             ax_t.text(
-                xi, yi, d["gene"], ha=ha, va=va, fontsize=LABEL_FONTSIZE,
+                xi, yi, d["gene"], ha=ha, va=va, fontsize=fontsize,
                 fontstyle="italic", fontweight=d["fw"], color=d["color"],
             )
         )
@@ -262,7 +263,7 @@ def _labels_adjusttext_cartesian(ax, recs, r_max):
         ax.text(
             theta_adj, r_adj, t.get_text(),
             ha=t.get_horizontalalignment(), va=t.get_verticalalignment(),
-            fontsize=LABEL_FONTSIZE, fontstyle="italic",
+            fontsize=fontsize, fontstyle="italic",
             fontweight=recs[i]["fw"], color=recs[i]["color"], zorder=100,
         )
         ax.annotate(
@@ -272,7 +273,7 @@ def _labels_adjusttext_cartesian(ax, recs, r_max):
     plt.close(fig_t)
 
 
-def _labels_polar(ax, df, label_genes):
+def _labels_polar(ax, df, label_genes, fontsize=LABEL_FONTSIZE):
     """Use Andrea's scritmo.plot.utils.adjust_polar_text helper as-is."""
     from scritmo.plot.utils import adjust_polar_text
 
@@ -282,12 +283,12 @@ def _labels_polar(ax, df, label_genes):
         .set_index("gene")
     )
     adjust_polar_text(
-        sub, theta_col="theta", r_col="log2fc", ax=ax, fontsize=LABEL_FONTSIZE,
+        sub, theta_col="theta", r_col="log2fc", ax=ax, fontsize=fontsize,
         arrowprops=dict(arrowstyle="-", color="#aaaaaa", lw=0.4),
     )
 
 
-def _labels_ring(ax, recs, r_max):
+def _labels_ring(ax, recs, r_max, fontsize=LABEL_FONTSIZE):
     """Push every label onto the outer rim, then de-collide them in angle."""
     if not recs:
         return
@@ -312,18 +313,27 @@ def _labels_ring(ax, recs, r_max):
             color="#aaaaaa", lw=0.4, zorder=8, solid_capstyle="round",
         )
         ax.text(
-            th, r_txt, d["gene"], fontsize=LABEL_FONTSIZE, fontstyle="italic",
+            th, r_txt, d["gene"], fontsize=fontsize, fontstyle="italic",
             color=d["color"], fontweight=d["fw"], ha="center", va="bottom",
             zorder=11,
         )
 
 
-def plot_panel_E(df, ax=None, labels="default"):
+def plot_panel_E(
+    df, ax=None, labels="default", label_fontsize=LABEL_FONTSIZE, size_scale=1.0
+):
     """Draw the polar rhythmic-gene plot. Pass a polar `ax` to embed it elsewhere.
 
     `labels` selects the gene-label placement strategy: "default" (radial offset),
     "adjusttext", "adjusttext_cartesian", "polar" (adjust_polar_text), "ring", or
     "none". See the strategy block above for details.
+
+    `label_fontsize` sets the size of the gene names (the panel's other text --
+    ticks, legend, axis title -- is unaffected).
+
+    `size_scale` multiplies every marker's area (data points and the R^2 size
+    legend), on top of the per-category `s_scale` in `cat_style`. Default 1.0
+    reproduces the original sizing exactly.
     """
     category_names, gene_to_category = assign_categories(df)
 
@@ -398,7 +408,7 @@ def plot_panel_E(df, ax=None, labels="default"):
         if sub.empty:
             continue
         st = cat_style.get(cat, cat_style["Other"])
-        sizes = sub["r2"] * st["s_scale"] * 300
+        sizes = sub["r2"] * st["s_scale"] * size_scale * 300
         ax.scatter(
             sub["theta"],
             sub["log2fc"],
@@ -416,15 +426,15 @@ def plot_panel_E(df, ax=None, labels="default"):
     if labels == "none":
         pass
     elif labels == "default":
-        _labels_default(ax, recs, R_MAX)
+        _labels_default(ax, recs, R_MAX, fontsize=label_fontsize)
     elif labels == "adjusttext":
-        _labels_adjusttext(ax, recs, R_MAX)
+        _labels_adjusttext(ax, recs, R_MAX, fontsize=label_fontsize)
     elif labels == "adjusttext_cartesian":
-        _labels_adjusttext_cartesian(ax, recs, R_MAX)
+        _labels_adjusttext_cartesian(ax, recs, R_MAX, fontsize=label_fontsize)
     elif labels == "polar":
-        _labels_polar(ax, df, label_genes)
+        _labels_polar(ax, df, label_genes, fontsize=label_fontsize)
     elif labels == "ring":
-        _labels_ring(ax, recs, R_MAX)
+        _labels_ring(ax, recs, R_MAX, fontsize=label_fontsize)
     else:
         raise ValueError(
             f"unknown labels={labels!r}; choose default / adjusttext / "
@@ -489,7 +499,7 @@ def plot_panel_E(df, ax=None, labels="default"):
     ax_sz.axis("off")
     for x, r2 in zip([0, 1, 2, 3], r2_vals):
         ax_sz.scatter(
-            x, 0.3, s=r2 * ref_scale * 300, color="#888888", alpha=0.6,
+            x, 0.3, s=r2 * ref_scale * size_scale * 300, color="#888888", alpha=0.6,
             edgecolors="white", linewidths=0.3, zorder=3,
         )
         ax_sz.text(x, -0.3, f"{r2:.2f}", ha="center", va="top", fontsize=10, color="black")

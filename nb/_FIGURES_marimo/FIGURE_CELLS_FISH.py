@@ -137,7 +137,16 @@ def _(torch):
 
 @app.cell
 def _(plt):
-    layout = [['A', 'B', ''], ['C', 'E', 'E'], ['D', 'E', 'E'], ['F', 'G', 'H']]
+    # layout = [['A', 'B', ''], ['C', 'E', 'E'], ['D', 'E', 'E'], ['F', 'G', 'H']]
+    # fig, axs = plt.subplot_mosaic(layout, figsize=(12, 15), constrained_layout=True, per_subplot_kw={'B': {'projection': 'polar'}, 'E': {'projection': 'polar'}})
+    # for i, (key, _ax) in enumerate(sorted(axs.items())):
+    #     label = key
+    #     _ax.text(-0.05, 1.05, label, transform=_ax.transAxes, fontsize=20, fontweight='bold', va='bottom', ha='right')
+
+    layout = [['A', 'A', 'A', 'B', 'B', 'B'],
+              ['C', 'C', 'E', 'E', 'E', 'E'],
+              ['D', 'D', 'E', 'E', 'E', 'E'],
+              ['F', 'F', 'G', 'G', 'H', 'H']]
     fig, axs = plt.subplot_mosaic(layout, figsize=(12, 15), constrained_layout=True, per_subplot_kw={'B': {'projection': 'polar'}, 'E': {'projection': 'polar'}})
     for i, (key, _ax) in enumerate(sorted(axs.items())):
         label = key
@@ -154,7 +163,7 @@ def _(mo):
 
 
 @app.cell
-def _(LinearRegression, axs, np, r2_score, reverb_log_p, reverb_norm_log):
+def _(LinearRegression, axs, fig, np, r2_score, reverb_log_p, reverb_norm_log):
     _ax = axs['A']
     _ax.clear()  # Clear the axis to remove the label for plotting
     # Replot with R2 calculation
@@ -174,9 +183,10 @@ def _(LinearRegression, axs, np, r2_score, reverb_log_p, reverb_norm_log):
     _ax.legend()
     _ax.set_xlabel('$Nr1d1$ mRNA expression (log normalized)')
     _ax.set_ylabel('Nr1d1-Venus total intensity (log)')
+    _ax.set_ylim([9.8, None])
     # Plot fitted line
     # ax.set_title("Nr1d1: mRNA vs Fluorescence")
-    # fig
+    fig
     return
 
 
@@ -246,13 +256,6 @@ def _(mo):
 
 
 @app.cell
-def _():
-    # ax = axs["B"]
-    # sc.pl.violin(cadata, keys=genes, rotation=90, size=1, log=True, ax=ax)
-    return
-
-
-@app.cell
 def _(cadata, np):
     ccounts = np.array(cadata.layers["spliced"].sum(1)).squeeze()
     return
@@ -268,38 +271,6 @@ def _(adata):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    # gene polar plot
-    """)
-    return
-
-
-@app.cell
-def _():
-    from scritmo.beta import plot_beta_shift
-
-    # ax = axs["B"]
-    # ax.clear()
-
-    # # plot_beta_shift(
-    # #     params_g_inf,
-    # #     params_g,
-    # #     ax=ax,
-    # #     labels=[
-    # #         "3T3",
-    # #         "Zhang et al. Reference",
-    # #     ],
-    # #     title="",
-    # #     fontsize=9,
-    # # )
-
-    # params_g_inf.plot_circular(ax=ax, adjust_polar=True)
-    # fig
-    return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
     # phase histo
     """)
     return
@@ -308,8 +279,18 @@ def _(mo):
 @app.cell
 def _(axs, post_mode_c, sr):
     _ax = axs['B']
-    sr.polar_plot(ax=_ax)
-    sr.hist(post_mode_c, bins=24, ax=_ax)
+    _ax.clear()
+    # plot_polar_histogram pins the bin edges to (0, 2*pi); sr.hist is a linear
+    # histogram, whose auto-range [min, max] leaves the 23.5h-24h arc unbinned.
+    sr.plot_polar_histogram(
+        post_mode_c,
+        bins=24,
+        ax=_ax,
+        alpha=1.0,
+        xtick_fontsize=16,
+        time_units='CT',
+    )
+    _ax.set_title('')
     return
 
 
@@ -422,7 +403,7 @@ def _(G, adata, axs, params_g, phi_x, post_mode_c, rh, rna_log_fit):
     _ax.scatter(x_val, y_val, s=s, rasterized=True, alpha=0.7)
     _y_pred = rna_log_fit.predict(phi_x)[:, G_index]
     _ax.plot(phi_x * rh, _y_pred, color='red', label=f'Fit, ' + f'$R^2$={r2_val_rna:.2f}')
-    _ax.set_title(f'{G} RNA')
+    _ax.set_title(f'{G} mRNA')
     _ax.set_xlabel('Inferred phase [h]')
     _ax.set_ylabel('Log normalized mRNA expression')
     _ax.legend()  # label=f"data",
@@ -499,6 +480,60 @@ def _(np, pd, sc):
 
     _path = _main_path + 'data/smFISH/'
     result_path_1 = _main_path + 'results/smFISH'
+
+    # Result-variant switch (repo convention; smFISH is always soft, k_beta=5, so
+    # there is no fixed-phase variant to select). KILL_AMPS=False is the standard
+    # production regime -> the '_nokillamps' outputs of experiments/smfish.py.
+    # The old suffix-less files (desync.csv, smFISH_results2.csv) are the Jan 2026
+    # smFISH_run.ipynb outputs and are NOT reproducible with the current scritmo
+    # (sigma_tech differs by up to 1.1 h); do not point this notebook back at them.
+    KILL_AMPS = False
+    RUN_SUFFIX = "" if KILL_AMPS else "_nokillamps"
+
+    # --- v2 desync switch (panels G/H only) -------------------------------------
+    # The FIT is unchanged, so RUN_SUFFIX above still selects the same cmodel and
+    # per-cell results -> panels A-F and the whole supplementary figure are
+    # untouched. Only the desynchrony table is re-read, from experiments/smfish_v2.py:
+    #   v1 desync_nokillamps.csv  n_epochs_training=100, n_sim_runs=5   sigma_T 1.03 h
+    #   v2 desync_v2.csv          n_epochs_training=0,   n_sim_runs=20  see below
+    # The twin refit of v1 inflated the floor at the late timepoints and flattened
+    # the slope; 0 is the scritmo default. See review/CLAUDE.md, "R2-3 ablation".
+    DESYNC_SUFFIX = "_v2"
+
+    # Bootstrap bands are computed IN THIS NOTEBOOK (see the cell below) from two
+    # files that ship with the data deposit: the per-cell phases and the 50 twin
+    # seeds. No GPU, ~2 s, so a reader reproduces the error bars on a laptop.
+    #
+    # Validated against the expensive alternative (a full end-to-end bootstrap that
+    # re-runs warmup_and_train + estimate_phase_desynchrony per replicate,
+    # review/scripts/run_fig2g_bootstrap.py, 71 GPU jobs): per-timepoint intervals
+    # agree to within 0.1 h, and these are the WIDER of the two, because resampling
+    # sigma_data and sigma_tech independently ignores their positive correlation.
+    # Point that at the expensive CSV to redraw the comparison.
+    N_BOOT = 2000
+    BOOT_COMPARE_CSV = _main_path + "review/results/fig2g_bootstrap_v2.csv"
+
+    # Timepoints excluded from the sigma_bio slope fit (they are still PLOTTED, as
+    # open symbols). 10 h is the first post-Dex sample: sigma_data = 3.96 h at the
+    # timepoint that should be the MOST synchronized, i.e. a transient Dex artefact,
+    # which the Results text already argues. Dropping it raises sigma_T in the old
+    # run too (1.77 -> 2.23 h), so it is not a self-serving exclusion.
+    EXCLUDE_TIMES = (10.0,)
+
+    # Weight the slope fit by group_size? Chosen: NO -- the unweighted fit is the
+    # published protocol and the simplest to describe, and it reproduces the review
+    # ablation c2 (sigma_T 1.32 +/- 0.07 h).
+    #
+    # Known caveat, to state in the Methods rather than hide: the 18 h sample has
+    # 116 cells against a median of 272, and its floor exceeds sigma_data by 0.023 h
+    # (pooled over 50 seeds), so sigma_bio(18 h) is clamped to 0 -- i.e. it is
+    # statistically indistinguishable from zero rather than large-and-wrongly-zeroed.
+    # An exact zero at an EARLY timepoint steepens the line, so part of sigma_T
+    # rests on it: weighting by n gives 1.11 h and dropping 18 h gives 0.90 h. The
+    # sensitivity cell below prints all six conventions every run so the choice
+    # stays visible.
+    WEIGHT_BY_N = False
+
     adata_1 = sc.read_h5ad(_path + 'smFISH.h5ad')
     adata_1.obs['celltype'] = 'smFISH'
     use_only_day1 = False
@@ -512,8 +547,19 @@ def _(np, pd, sc):
     adata_1.layers['log_area_corr'] = np.log(adata_1.layers['area_corr'].copy() + cc)
     adata_1.layers['is_zero'] = adata_1.X == 0
     adata_1.obs['ccounts'] = adata_1.X.sum(axis=1)
-    res_df = pd.read_csv(result_path_1 + '/smFISH_results2.csv')
-    return res_df, result_path_1
+    # Per-cell phases come from the SAME smfish_v2.py run as the desync table, so
+    # they carry DESYNC_SUFFIX rather than RUN_SUFFIX. Mixing the two would pair the
+    # desync of one fit with the per-cell phases of another.
+    res_df = pd.read_csv(result_path_1 + f'/smFISH_results2{DESYNC_SUFFIX}.csv')
+    return (
+        BOOT_COMPARE_CSV,
+        DESYNC_SUFFIX,
+        EXCLUDE_TIMES,
+        N_BOOT,
+        WEIGHT_BY_N,
+        res_df,
+        result_path_1,
+    )
 
 
 @app.cell
@@ -552,27 +598,86 @@ def _(mo):
 
 
 @app.cell
-def _(pd, result_path_1):
-    # desync_df.to_csv(result_path + "/desync.csv")
-    desync_df = pd.read_csv(result_path_1 + '/desync.csv')
+def _(DESYNC_SUFFIX, EXCLUDE_TIMES, np, pd, result_path_1):
+    desync_df = pd.read_csv(result_path_1 + f'/desync{DESYNC_SUFFIX}.csv')
     desync_df['time_dex'] = desync_df.sample_name.astype(int)
-    # desync_df_ = desync_df[desync_df.time_dex > 10]
     desync_df_ = desync_df.sort_values('time_dex').copy()
     dex_time = desync_df_['time_dex'].values
     data_R = desync_df_['Data_R'].values
     bio_R = desync_df_['Bio_R'].values
     bio_sigma = desync_df_['Bio_cSTD'].values
+    group_n = desync_df_['group_size'].values.astype(float)
+    in_fit = ~np.isin(dex_time.astype(float), EXCLUDE_TIMES)
 
-    # scritmo native SE on sigma_bio (R2-3): aggregate the timepoints as batches of
-    # the single 'smFISH' context -> one condition-level Bio_cSTD_SE (Kish N_eff +
-    # delta method), drawn as the same +/-SE on every sigma_bio point below.
+    # scritmo native SE on sigma_bio: one condition-level Bio_cSTD_SE (Kish N_eff +
+    # delta method). Superseded by the bootstrap below; kept as a cross-check.
     from scritmo.ml.analysis_utils import desync_means
     bio_se = float(desync_means(desync_df_)['Bio_cSTD_SE'].iloc[0])
-    return bio_se, bio_sigma, desync_df_, dex_time
+
+    print(desync_df_[['time_dex', 'group_size', 'Data_cSTD', 'Technical_cSTD',
+                      'Bio_cSTD']].round(3).to_string(index=False))
+    _over = desync_df_[desync_df_.Technical_cSTD > desync_df_.Data_cSTD]
+    if len(_over):
+        print(
+            "\n!! floor OVER-CORRECTS (sigma_tech > sigma_data) at t = "
+            f"{list(_over.time_dex)} h -> sigma_bio clamped to 0 there. Those points "
+            "enter the fit as zeros unless excluded or down-weighted."
+        )
+    return bio_se, bio_sigma, desync_df_, dex_time, group_n, in_fit
 
 
 @app.cell
-def _(bio_sigma, dex_time, np):
+def _(
+    N_BOOT,
+    desync_df_,
+    dex_time,
+    np,
+    res_df,
+):
+    # --- bootstrap bands, computed here (R2.3) ---------------------------------
+    # ONE source of variation: resample this timepoint's inferred per-cell phases
+    # with replacement (n unchanged, 116-362 cells, median 272) and recompute
+    # sigma_data, then sigma_bio against the FIXED technical floor. ~2 s, no GPU,
+    # and it reads only files that ship with the data deposit.
+    #
+    # Why the floor is fixed rather than resampled: the 50 twin seeds of
+    # experiments/smfish_v2.py agree to within 0.03 h, so drawing from them moves
+    # a band edge by at most 0.036 h (verified). Their spread is also the WRONG
+    # uncertainty to propagate, since it varies only the simulation's RNG while
+    # holding fixed the library sizes and mean phase that set the floor. The 50
+    # seeds serve the POINT ESTIMATE (1000 pooled twin runs), not the band.
+    #
+    # This conditions on the fitted gene parameters, which is the conservative
+    # direction: a bootstrap that refits per replicate returns intervals ~10 %
+    # NARROWER, because it captures the correlation between sigma_data and the floor.
+    from scritmo import cSTD as _cSTD, rh as _rh
+
+    _rng = np.random.default_rng(1)
+    _ph = {int(t): g.post_mode.values
+           for t, g in res_df.groupby('ext_time_hours')}
+    _tech_fixed = desync_df_.set_index('time_dex').Technical_cSTD
+
+    boot_data = np.empty((N_BOOT, len(dex_time)))
+    for _i in range(N_BOOT):
+        for _j, _t in enumerate(dex_time):
+            _p = _ph[int(_t)]
+            _n = len(_p)
+            boot_data[_i, _j] = _cSTD(_p[_rng.integers(0, _n, _n)]) * _rh
+    _tech_row = _tech_fixed.reindex(dex_time).to_numpy(float)[None, :]
+    boot_bio = np.sqrt(np.maximum(boot_data**2 - _tech_row**2, 0.0))
+
+    # Technical_cSTD is absent on purpose: no band is drawn for it (see above).
+    boot_band = {'Data_cSTD': boot_data, 'Bio_cSTD': boot_bio}
+    print(f"bootstrap: {N_BOOT} cell resamples per timepoint "
+          f"(n per timepoint: {[len(_ph[int(t)]) for t in dex_time]})")
+    for _k, _v in boot_band.items():
+        _lo, _hi = np.percentile(_v, [2.5, 97.5], axis=0)
+        print(f"  {_k:<15s} median CI width {np.median(_hi - _lo):.2f} h")
+    return boot_band, boot_bio
+
+
+@app.cell
+def _(EXCLUDE_TIMES, WEIGHT_BY_N, bio_sigma, dex_time, group_n, in_fit, np):
     from scipy.optimize import curve_fit
 
 
@@ -580,99 +685,177 @@ def _(bio_sigma, dex_time, np):
         return sigma_w * t + sigma_0
 
 
-    # initial guess for a and b
-    initial_guess = [0.01, 0.0]
-    # constraints for a and b
-    lower_bounds = [0, -np.inf]
-    upper_bounds = [np.inf, np.inf]
+    def fit_sigma_w(t, y, weights=None):
+        """Constrained (slope >= 0) linear fit of sigma_bio(t), as in v1.
+
+        `weights` are group sizes; curve_fit takes 1/sigma, and the precision of a
+        circular SD scales as sqrt(n), so sigma_i ~ 1/sqrt(n_i).
+        """
+        return curve_fit(
+            linear_func,
+            t,
+            y,
+            p0=[0.01, 0.0],
+            bounds=([0, -np.inf], [np.inf, np.inf]),
+            sigma=None if weights is None else 1.0 / np.sqrt(weights),
+            absolute_sigma=False,
+        )[0]
 
 
-    # fit the curve
-    popt_lin, pcov_lin = curve_fit(
-        linear_func,
-        dex_time[:],
-        bio_sigma[:],
-        p0=initial_guess,
-        bounds=(lower_bounds, upper_bounds),
+    popt_lin = fit_sigma_w(
+        dex_time[in_fit], bio_sigma[in_fit], group_n[in_fit] if WEIGHT_BY_N else None
     )
-
     sigma_w, sigma_0 = popt_lin
-    print(f"sigma_w: {sigma_w:.4f}, sigma_0: {sigma_0:.4f}")
-    return linear_func, popt_lin, sigma_w
+
+    # every convention printed side by side, so the choice is visible and auditable.
+    # NB the `weighted` rows always pass group_n -- they must not follow the
+    # WEIGHT_BY_N toggle, or they would silently duplicate the unweighted rows.
+    print(f"FIT USED: exclude={EXCLUDE_TIMES} h, weight_by_n={WEIGHT_BY_N} "
+          f"(n={int(in_fit.sum())} of {len(dex_time)} timepoints)")
+    print(f"  sigma_w = {sigma_w:.4f} h/h,  sigma_0 = {sigma_0:.4f} h\n")
+    print("all conventions:")
+    _all = np.ones_like(in_fit, dtype=bool)
+    for _lbl, _m, _wt in [
+        ("all 12 pts, unweighted", _all, False),
+        ("all 12 pts, weighted", _all, True),
+        (f"excl {EXCLUDE_TIMES}, unweighted", in_fit, False),
+        (f"excl {EXCLUDE_TIMES}, weighted", in_fit, True),
+    ]:
+        _sw = fit_sigma_w(
+            dex_time[_m], bio_sigma[_m], group_n[_m] if _wt else None
+        )[0]
+        print(f"  {_lbl:<32s} sigma_w = {_sw:.4f} h/h")
+    return fit_sigma_w, linear_func, popt_lin, sigma_w
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    # R1.10 sensitivity: refit excluding the 10h timepoint
+    # Sensitivity of $\sigma_T$ to the fit convention
+
+    Three things move $\sigma_T$, and all three are shown below so the reported
+    number is never the only one visible:
+
+    1. **the 10 h point** (transient Dex artefact, already argued in the Results);
+    2. **weighting by `group_size`** — the 18 h sample has 116 cells against a
+       median of 272, and is the one timepoint where the floor crosses
+       $\sigma_{data}$;
+    3. **excluding 18 h outright**, i.e. treating an over-corrected timepoint as a
+       failed decomposition rather than as $\sigma_{bio}=0$.
+
+    The published value was $\sigma_T = 1.78$ h, from an unweighted fit to all 12
+    timepoints of a run that is no longer reproducible.
     """)
     return
 
 
 @app.cell
-def _(bio_sigma, dex_time, linear_func, np):
-    # Reviewer R1.10: the earliest (10h) point has an elevated sigma_bio; check that
-    # the slope underlying sigma_T is robust to excluding it. NOTE the 10h point
-    # sits at the *low-t* end, so dropping it does NOT flatten the slope -- if
-    # anything it steepens it (the point pulls the intercept up / slope down).
-    from scipy.optimize import curve_fit as _curve_fit
+def _(
+    EXCLUDE_TIMES,
+    WEIGHT_BY_N,
+    bio_sigma,
+    compute_period_pdf,
+    compute_period_variance,
+    dex_time,
+    fit_sigma_w,
+    group_n,
+    np,
+    pd,
+    w,
+):
+    def sigma_T_of(slope):
+        """sigma_w [h/h] -> period heterogeneity sigma_T [h]."""
+        if not np.isfinite(slope) or slope <= 0:
+            return np.nan
+        tvals, pdf = compute_period_pdf(slope * w, mean_period=24.0)
+        return float(compute_period_variance(tvals, pdf)[2])
 
-    _keep = dex_time > 10  # drop the 10h timepoint only
-    _popt_no10, _ = _curve_fit(
-        linear_func,
-        dex_time[_keep],
-        bio_sigma[_keep],
-        p0=[0.01, 0.0],
-        bounds=([0, -np.inf], [np.inf, np.inf]),
-    )
-    sigma_w_no10, sigma_0_no10 = _popt_no10
-    print(
-        f"[excl. 10h] sigma_w: {sigma_w_no10:.4f}, sigma_0: {sigma_0_no10:.4f} "
-        f"(full-data fit is in the cell above)"
-    )
-    return (sigma_w_no10,)
+    _rows = []
+    for excl in [(), (10.0,), (10.0, 18.0)]:
+        for wt in [False, True]:
+            keep = ~np.isin(dex_time.astype(float), excl)
+            slope = fit_sigma_w(
+                dex_time[keep], bio_sigma[keep], group_n[keep] if wt else None
+            )[0]
+            _rows.append(
+                dict(
+                    excluded=str(excl) if excl else "none",
+                    weighted=wt,
+                    n_pts=int(keep.sum()),
+                    sigma_w=round(float(slope), 4),
+                    sigma_T=round(sigma_T_of(slope), 3),
+                    used=(excl == tuple(EXCLUDE_TIMES) and wt == WEIGHT_BY_N),
+                )
+            )
+    sigmaT_table = pd.DataFrame(_rows)
+    print(sigmaT_table.to_string(index=False))
+    print("\npublished (unweighted, all 12 pts, old non-reproducible run): 1.78 h")
+    sigmaT_table
+    return (sigma_T_of,)
 
 
 @app.cell
-def _(plot_period_distribution, plt, sigma_w, sigma_w_no10, w):
-    # Translate both slopes into the period heterogeneity sigma_T (change of
-    # variables omega -> T) to confirm the headline ~1.78 h is not driven by 10h.
-    _figtmp, (_axa, _axb) = plt.subplots(1, 2, figsize=(10, 4))
-    _, _, _, std_T_full = plot_period_distribution(
-        sigma_fit=sigma_w * w, mean_period=24.0, ax=_axa, sigma_band="T"
-    )
-    _axa.set_title(f"All timepoints\n$\\sigma_T$ = {std_T_full:.2f} h")
-    _, _, _, std_T_no10 = plot_period_distribution(
-        sigma_fit=sigma_w_no10 * w, mean_period=24.0, ax=_axb, sigma_band="T"
-    )
-    _axb.set_title(f"Excluding 10h\n$\\sigma_T$ = {std_T_no10:.2f} h")
-    _figtmp.tight_layout()
-    print(f"sigma_T  all={std_T_full:.2f} h   excl-10h={std_T_no10:.2f} h")
-    _figtmp
-    return
-
-
-@app.cell
-def _(axs, bio_se, desync_df_, fig, linear_func, np, popt_lin, sns):
+def _(
+    axs,
+    bio_sigma,
+    boot_band,
+    desync_df_,
+    dex_time,
+    fig,
+    in_fit,
+    linear_func,
+    np,
+    popt_lin,
+):
     _ax = axs['G']
-    # figg, ax = plt.subplots(figsize=(6, 4))
     _ax.clear()
     # palette: sigma_data -> "C0", sigma_tech -> "0.45" (grey), sigma_bio -> "#66bb6a"
     _c_data, _c_tech, _c_bio = "C0", "0.45", "#66bb6a"
-    sns.scatterplot(data=desync_df_, x='time_dex', y='Data_cSTD', color=_c_data, label='$\\sigma_{\\text{data}}$', ax=_ax)
-    sns.lineplot(data=desync_df_, x='time_dex', y='Data_cSTD', color=_c_data, ax=_ax)
-    sns.scatterplot(data=desync_df_, x='time_dex', y='Technical_cSTD', color=_c_tech, label='$\\sigma_{\\text{technical}}$', ax=_ax)
-    sns.lineplot(data=desync_df_, x='time_dex', y='Technical_cSTD', color=_c_tech, ax=_ax)
-    # sigma_bio with native SE error bars (same condition-level +/-SE on every point)
-    _ax.errorbar(desync_df_['time_dex'], desync_df_['Bio_cSTD'], yerr=bio_se, fmt='o-', color=_c_bio, capsize=3, lw=1.5, markersize=5, label='$\\sigma_{\\text{bio}}$')
-    x_fit = np.linspace(desync_df_['time_dex'].min(), desync_df_['time_dex'].max(), 100)
+
+    for _col, _colr, _lab in [
+        ('Data_cSTD', _c_data, '$\\sigma_{\\text{data}}$'),
+        ('Technical_cSTD', _c_tech, '$\\sigma_{\\text{technical}}$'),
+        ('Bio_cSTD', _c_bio, '$\\sigma_{\\text{bio}}$'),
+    ]:
+        _y = desync_df_[_col].values
+        _ax.plot(dex_time, _y, '-', color=_colr, lw=1.5, zorder=2)
+        # 2.5-97.5 percentile band from the in-notebook cell bootstrap.
+        # DELIBERATELY NOT drawn for sigma_technical: resampling only the twin's RNG
+        # seed holds the cells fixed, so it misses the cell-sampling uncertainty
+        # (library sizes + the mean phase the twin is generated at) that dominates
+        # this term. The resulting band is ~7x too narrow (median CI width 0.05 h
+        # against 0.31 h for the full end-to-end bootstrap), so drawing it would
+        # understate the uncertainty on the floor. The line is shown without a band
+        # and the caption says the floor's uncertainty is not propagated.
+        if _col != 'Technical_cSTD':
+            _lo, _hi = np.percentile(boot_band[_col], [2.5, 97.5], axis=0)
+            _ax.fill_between(
+                dex_time, _lo, _hi, color=_colr, alpha=0.20, lw=0, zorder=1,
+            )
+        # timepoints kept in the fit are filled, excluded ones are open -- so the
+        # exclusion is visible in the panel rather than buried in the caption
+        _ax.plot(dex_time[in_fit], _y[in_fit], 'o', color=_colr, ms=5,
+                 label=_lab, zorder=3)
+        if (~in_fit).any():
+            _ax.plot(dex_time[~in_fit], _y[~in_fit], 'o', mfc='white',
+                     mec=_colr, mew=1.4, ms=5, zorder=3)
+
+    # the fitted line spans only the timepoints it was fitted on
+    _t_fit = dex_time[in_fit]
+    x_fit = np.linspace(_t_fit.min(), _t_fit.max(), 100)
     y_fit = linear_func(x_fit, *popt_lin)
-    _ax.plot(x_fit, y_fit, color='black', linestyle='--', label='Fitted line')
+    _ax.plot(x_fit, y_fit, color='black', linestyle='--', lw=1.4,
+             label='Fitted line', zorder=4)
+
     _ax.set_ylim(bottom=0)
     _ax.set_xlabel('Time post-Dex [h]')
     _ax.set_ylabel('$\\sigma$ [h]')
-    _ax.legend()
-    # add the fitted line
+    _ax.legend(fontsize=8)
+    print(
+        f"panel G: {int(in_fit.sum())}/{len(dex_time)} timepoints in the fit; "
+        f"open symbols = excluded ({list(dex_time[~in_fit])} h). "
+        f"sigma_bio range {bio_sigma.min():.2f}-{bio_sigma.max():.2f} h"
+    )
     fig
     return
 
@@ -779,15 +962,20 @@ def _(np, plt):
         ax.grid(True, alpha=0.3)
         return (ax, mean_T, var_T, std_T)
 
-    return (plot_period_distribution,)
+    return compute_period_pdf, compute_period_variance, plot_period_distribution
 
 
 @app.cell
-def _(axs, plot_period_distribution, sigma_w, w):
+def _(EXCLUDE_TIMES, WEIGHT_BY_N, axs, plot_period_distribution, sigma_w, w):
     _ax = axs['H']
     _ax.clear()
+    # sigma_w comes from the fit convention set in the paths cell (EXCLUDE_TIMES /
+    # WEIGHT_BY_N); the full sensitivity table is printed a few cells above.
     _ax, mean_T, var_T, std_T = plot_period_distribution(sigma_fit=sigma_w * w, mean_period=24.0, ax=_ax, sigma_band='T')
-    print(f'Standard deviation of T distribution: {std_T:.2f} h')
+    print(
+        f'panel H: sigma_T = {std_T:.2f} h  (sigma_w = {sigma_w:.4f} h/h, '
+        f'exclude={EXCLUDE_TIMES}, weighted={WEIGHT_BY_N}) | published was 1.78 h'
+    )
     _ax.set_title('')
     # remove title
     # fig
@@ -813,17 +1001,35 @@ def _(axs):
     # 3T3 rhythmic-gene polar plot (Enrichr pathway categories). Lives in the
     # sibling script FIGURE_CELLS_panelE_goterm.py because it needs network access
     # (Enrichr); the flag lets it be skipped (e.g. headless batch / offline).
+
     add_panel_E = True
     if add_panel_E:
-        import os as _os, sys as _sys
+        import os as _os, sys as _sys, importlib as _importlib
         _HERE = _os.path.dirname(_os.path.abspath(__file__))
         if _HERE not in _sys.path:
             _sys.path.insert(0, _HERE)
-        from FIGURE_CELLS_panelE_goterm import load_rgenes, plot_panel_E
+        # reload: the kernel caches the module in sys.modules, so without this an
+        # edit to FIGURE_CELLS_panelE_goterm.py (e.g. a new kwarg) only lands after
+        # a kernel restart -- the stale function then dies on the call below and,
+        # because axs['E'] was already cleared, panel E comes out blank.
+        import FIGURE_CELLS_panelE_goterm as _panelE
+        _panelE = _importlib.reload(_panelE)
+        load_rgenes, plot_panel_E = _panelE.load_rgenes, _panelE.plot_panel_E
 
         axs['E'].clear()
         _df = load_rgenes()
-        plot_panel_E(_df, ax=axs['E'], labels="polar")
+        # v3 style pass (panel E only): "polar" (adjust_polar_text) placed labels
+        # accurately but dropped the per-category color/bold/italic styling and
+        # rendered markers at the un-scaled size, both hard to read at print size.
+        # "adjusttext_cartesian" restores label color-coding (fw=bold for clock
+        # genes, category color otherwise, as in the pre-rewrite
+        # nb/3T3/genome_explor.ipynb panel) while still de-overlapping labels in
+        # the crowded CT18-21 cluster ("default"'s fixed radial offset stacks them);
+        # size_scale enlarges every marker (and the R^2 legend) to match.
+        plot_panel_E(
+            _df, ax=axs['E'], labels="adjusttext_cartesian", label_fontsize=11,
+            size_scale=2.5,
+        )
     # fig
     return
 
@@ -850,6 +1056,9 @@ def _(axs, fig):
         _sys.path.insert(0, _HERE)
     from paths import REPO as _main_path
 
+    # The PDF is NOT pushed to
+    # paper-scritmo (update_paper_figure below is deliberately commented out --
+    # Andrea edits the SVG in Inkscape before it goes into the manuscript).
     figurename = "FIGURE_CELLS_FISH"
     labels_panels_mosaic(axs, unbold=False)
 

@@ -511,7 +511,7 @@ def _(np, pd, sc):
     # sigma_data and sigma_tech independently ignores their positive correlation.
     # Point that at the expensive CSV to redraw the comparison.
     N_BOOT = 2000
-    BOOT_COMPARE_CSV = _main_path + "review/results/fig2g_bootstrap_v2.csv"
+    BOOT_COMPARE_CSV = _main_path + "results/review/fig2g_bootstrap_v2.csv"  # optional, not shipped
 
     # Timepoints excluded from the sigma_bio slope fit (they are still PLOTTED, as
     # open symbols). 10 h is the first post-Dex sample: sigma_data = 3.96 h at the
@@ -917,8 +917,8 @@ def _(np, plt):
         - var_T:    variance of the distribution [h^2]
         - std_T:    standard deviation [h]
         """
-        mean_T = np.trapz(T_values * pdf_T, T_values)
-        mean_T2 = np.trapz(T_values ** 2 * pdf_T, T_values)
+        mean_T = np.trapezoid(T_values * pdf_T, T_values)
+        mean_T2 = np.trapezoid(T_values ** 2 * pdf_T, T_values)
         var_T = mean_T2 - mean_T ** 2
         std_T = np.sqrt(var_T)
         return (mean_T, var_T, std_T)

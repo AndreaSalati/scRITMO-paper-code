@@ -16,8 +16,8 @@ def _(mo):
     mo.md(r"""
     # ⚠️ "WHAT-IF" v2 — retrained, soft-prior supplement
 
-    Copy of FIGURE_1_S.py repointed to `results/simulations/FIGURE_1_v2/`. Panels A–D use the
-    retrained attractor sim (`sim_attractor_depth_v2.py`); panels E/F/G use
+    Copy of FIGURE_1_S.py repointed to `results/simulations/FIGURE_1_v2/`. Panel B uses the
+    retrained attractor sim (`sim_attractor_depth_v2.py`); panels C/D/E use
     `sim_populations_v2.py`'s `pop_result.csv`, where **Technical_cSTD / Bio_cSTD already come
     from the production model twin** (`estimate_phase_desynchrony`) — the κ=10000-reference
     floor lookup is removed. Originals untouched.
@@ -66,16 +66,17 @@ def _(plt):
 
     plot_path = main_path + "plot/sim/"
     plot_path_intro = main_path + "plot/intro/"
+    _os.makedirs(plot_path, exist_ok=True)
 
     # ===== NKA switch =====================================================================
     # USE_NKA=True -> read the --no-kill-amps sim outputs (FIGURE_1_v2/*_nokillamps.csv) for
-    # ALL the sim-driven panels (B/C from sim_seq_depths, D from *_long, E/F/G from pop_result).
+    # ALL the sim-driven panels (B from sim_seq_depths, C/D/E from pop_result).
     # Falls back (loudly) to the kill_amps files if the NKA run hasn't produced them yet.
     USE_NKA = True
     nka_suffix = "_nokillamps" if USE_NKA else ""
     if USE_NKA:
         _need = [main_path + f"results/simulations/FIGURE_1_v2/{_n}{nka_suffix}.csv"
-                 for _n in ("pop_result", "sim_seq_depths", "sim_seq_depths_long")]
+                 for _n in ("pop_result", "sim_seq_depths")]
         _missing = [_p for _p in _need if not _os.path.exists(_p)]
         if _missing:
             print("⚠ NKA files not found (run in flight?) -> falling back to kill_amps:")
@@ -95,8 +96,10 @@ def _(plt):
 
 @app.cell
 def _(plt):
-    layout = [['A'] * 2 + ['B'] * 2 + ['C'] * 2, ['D'] * 2 + ['E'] * 4, ['F'] * 3 + ['G'] * 3]
-    fig, axs = plt.subplot_mosaic(layout, figsize=(12, 15), constrained_layout=True)
+    # Panels C/D of the old layout (mean vs mode MAE vs phase, MAE vs depth) were cut as redundant
+    # with Fig 1D; the old E-H are now C-F.
+    layout = [['A', 'B'], ['C', 'D'], ['E', 'F']]
+    fig, axs = plt.subplot_mosaic(layout, figsize=(11, 14), constrained_layout=True)
     for _i, (key, _ax) in enumerate(sorted(axs.items())):
         label = key
     # 2. Label the empty axes FIRST
@@ -183,51 +186,12 @@ def _(axs, color_dict, df_plot, sns):
     _ax.set_xlabel('True Phase [h]')
     _ax.set_ylabel('Posterior cSTD [h]')
     _ax.axvline(x=21, color='k', linestyle='--', alpha=0.5, label='attractor')
-    _ax.legend(title='Seq. Depth', loc='upper left', borderaxespad=0.0, fontsize=10)
+    # framed legend in free space above the curves (title and entries at the same size)
+    _ax.set_ylim(0, 5.9)
+    _ax.legend(title='Seq. Depth', loc='upper center', ncol=3, fontsize=10, title_fontsize=10, frameon=True, columnspacing=1.0, handlelength=1.5)
     # Place the legend outside the plot, anchored to the right
       # bbox_to_anchor=(1.05, 1),
     return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    # mode VS mean
-    """)
-    return
-
-
-@app.cell
-def _(axs, color_dict, df_plot, plt, sd_u, sns):
-    _ax = axs['C']
-    _ax.clear()
-    sns.lineplot(data=df_plot, x='true_phase_binned', y='cad_mean', hue='seq_depth', palette=color_dict, legend=False, errorbar=None, ax=_ax)
-    sns.lineplot(data=df_plot, x='true_phase_binned', y='cad_mode', hue='seq_depth', palette=color_dict, legend=False, errorbar=None, linestyle='dotted', ax=_ax)
-    _ax.set_xlabel('True Phase [h]')
-    _ax.set_ylabel('MAE [h]')
-    color_handles = [plt.Line2D([0], [0], color=color_dict[sd], lw=2, label=f'Seq Depth: {sd}') for sd in sd_u]
-    line_handles = [plt.Line2D([0], [0], color='black', lw=2, label='Mean', linestyle='-'), plt.Line2D([0], [0], color='black', lw=2, label='Mode', linestyle='dotted')]
-    handles = line_handles
-    _ax.axvline(x=21.0, color='k', linestyle='--', alpha=0.5, label='attractors')
-    # Create custom legend handles for seq_depth (colors)
-    # Create custom legend handles for line types (mean vs mode)
-    # Combine both handles
-    _ax.legend(handles=handles, title='Legend')
-    return
-
-
-@app.cell
-def _(main_path, nka_suffix, np, pd):
-    _seq_depths = np.logspace(3, 5, 15, dtype=int)
-    result_path = main_path + f"results/simulations/FIGURE_1_v2/sim_seq_depths_long{nka_suffix}.csv"
-    # df_long = simulations.results_to_df(
-    #     simulations.get_simulation_results_seq_depths(
-    #         seq_depths=seq_depths, genes_parameters=df_clock
-    #     )
-    # )
-    # df_long.to_csv(result_path)
-    df_long = pd.read_csv(result_path)
-    return (df_long,)
 
 
 @app.cell(hide_code=True)
@@ -258,7 +222,7 @@ def _(axs, cr, main_path, sns):
     _ax.set_xlabel('')
     _ax.set_yscale('log')
     # ax.set_ylabel("log10(mean)")
-    _ax.set_title('Mean Expression (log10)', fontsize=10)
+    _ax.set_ylabel('Mean Expression (log10)')
     # ax.set_ylabel("log10(mean)", rotation=0, ha="left", va="bottom")
     # ax.yaxis.set_label_coords(0.0, 1.02)
     # ax.set_title("log10 Mean Expression")
@@ -296,25 +260,6 @@ def _():
 
 
     # figg.savefig("boxplot_panel.svg")
-    return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    # long MAE vs SD
-    """)
-    return
-
-
-@app.cell
-def _(axs, df_long, np, sns):
-    _ax = axs['D']
-    _ax.clear()
-    sns.lineplot(data=df_long, x='seq_depth', y='cad', estimator=np.median, ax=_ax)
-    _ax.set_ylabel('MAE [h]')
-    _ax.set_xlabel('Sequencing Depth')
-    _ax.set_xscale('log')  # marker="o",  # color="b",
     return
 
 
@@ -479,7 +424,7 @@ def _(result2):
 def _(np, result2):
     # v2: Technical_cSTD / Bio_cSTD already come from the PRODUCTION model twin
     # (estimate_phase_desynchrony) in pop_result.csv -- do NOT recompute from a kappa=10000
-    # floor. Here we only assemble tech_sigma_df for panel F (technical vs external time per
+    # floor. Here we only assemble tech_sigma_df for panel D (technical vs external time per
     # depth, averaged over kappas) and the per-row absolute error.
     tech_sigma_df = (
         result2.groupby(['seq_depth', 'external_time'], as_index=False)['Technical_cSTD_h']
@@ -534,7 +479,7 @@ def _(
     rh_1,
     sr,
 ):
-    _ax = axs['E']
+    _ax = axs['C']
     _ax.clear()
     _seq_depths = sorted(resp_curve_df['seq_depth'].unique())
     max_x = resp_curve_df['true_std'].max() * 1.1
@@ -560,20 +505,20 @@ def _(
         _ax.scatter(x_data * rh_1, y_data * rh_1, color=color_dict[col_key], s=60)
         _ax.plot(x_fit * rh_1, y_fit * rh_1, color=color_dict[col_key], linestyle='-')
         depth_handles.append(plt.Line2D([0], [0], color=color_dict[col_key], lw=2,
-                                        label=f'{int(_depth)}  (R²={r2:.2f})'))
+                                        label=f'{int(_depth)} ($R^2$={r2:.2f})'))
     _ax.set_xlabel('$\\sigma_{\\text{TrueBio}}$ [h]')
     _ax.set_ylabel('$\\sigma_{\\text{data}}$ [h]')
     line_handle = plt.Line2D([0], [0], color='black', lw=2, label=formula_string)
     line_handle_yx = plt.Line2D([0], [0], color='black', lw=2, label='y=x', linestyle='--')
     _ax.legend(handles=depth_handles + [line_handle, line_handle_yx],
-               loc='lower right', fontsize=8, title='UMI/cell')
+               loc='lower right', fontsize=9, title='Seq. Depth', title_fontsize=9)
     _ax.grid(True, alpha=0.3)
     return
 
 
 @app.cell
 def _(axs, color_dict, sns, tech_sigma_df):
-    _ax = axs['F']
+    _ax = axs['D']
     _ax.clear()
     sns.lineplot(data=tech_sigma_df, x='external_time', y='Technical_cSTD_h', hue='seq_depth', palette=color_dict, ax=_ax, legend=False)
     _ax.set_xlabel('True Phase [h]')
@@ -587,18 +532,82 @@ def _(axs, result2, sns):
     true_std_val = result2.true_std_h.unique()[2]
     mask = (result2['seq_depth'] == _depth) & (result2['true_std_h'] == true_std_val)
     _subset = result2[mask].sort_values(by='sim_population_std')
-    _ax = axs['G']
+    _ax = axs['E']
     sns.lineplot(data=_subset, x='external_time', y='inf_population_std_h', label='$\\sigma_{\\text{data}}$', ax=_ax)
     sns.lineplot(data=_subset, x='external_time', y='Technical_cSTD_h', label='$\\sigma_{\\text{technical}}$', ax=_ax)
     sns.lineplot(data=_subset, x='external_time', y='Bio_cSTD_h', label='$\\sigma_{\\text{bio}}$', ax=_ax)
     # dataaa
     _ax.axhline(true_std_val, color='gray', linestyle='--', label='$\\sigma_{\\text{TrueBio}}$')
-    _ax.legend()
+    # legend in free space above the curves, so that no entry is crossed by a line
+    _ax.set_ylim(top=6.4)
+    _ax.legend(loc='upper center', ncol=2, frameon=False)
     _ax.set_ylabel('$\\sigma$ [h]')
     _ax.set_xlabel('True Phase [h]')
-    _ax.set_title(f'Seq Depth = {_depth}, True ' + '$\\sigma_{{\\text{bio}}}$' + f' = {true_std_val:.2f} h', fontsize=9, fontweight='normal')  # hue="true_std_h",
+    _ax.set_title(f'Seq Depth = {_depth}, True ' + '$\\sigma_{{\\text{bio}}}$' + f' = {true_std_val:.2f} h', fontsize=11, fontweight='normal')  # hue="true_std_h",
     # technical
     # true bio
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    # panel F: few vs many samples at 4 timepoints (R2.4)
+
+    Single value of sigma_bio over all samples (Eq. 16, subtraction method) minus the true value, for
+    4, 8 or 12 samples at 0, 6, 12 and 18 h (1, 2 or 3 samples per timepoint), 500 cells per sample,
+    15 clock genes, true sigma_bio about 2.5 h at every timepoint, 10 simulated datasets per box.
+    Data: `results/simulations/replicates_4tp/sim_deconv_reps_spt{1,2,3}_shell2.csv`, made by
+    `experiments/sim_replicates_4tp/launch_reps.sh`.
+    """)
+    return
+
+
+@app.cell
+def _(main_path, pd):
+    _rep_dir = main_path + "results/simulations/replicates_4tp/"
+    _frames = [pd.read_csv(_rep_dir + f"sim_deconv_reps_spt{_k}_shell2.csv") for _k in (1, 2, 3)]
+    rep_s2 = pd.concat(_frames, ignore_index=True)
+    # Eq. 16 pooled over all samples with the subtraction (twin) method, high sigma_bio level
+    rep_s2 = rep_s2[(rep_s2.model == "twin") & (rep_s2.desync == "high")].copy()
+    print(rep_s2.groupby(["seq_depth", "n_samples"]).size().unstack())
+    return (rep_s2,)
+
+
+@app.cell
+def _(axs, np, plt, rep_s2):
+    _ax = axs['F']
+    _ax.clear()
+    _depths = sorted(rep_s2.seq_depth.unique())
+    _nsamp = sorted(rep_s2.n_samples.unique())
+    # ordinal blue ramp for the number of samples
+    _ramp = dict(zip(_nsamp, ["#86b6ef", "#2a78d6", "#104281"]))
+    _rng = np.random.default_rng(0)
+    _w = 0.24
+    for _k, _d in enumerate(_depths):
+        for _i, _n in enumerate(_nsamp):
+            _v = rep_s2[(rep_s2.seq_depth == _d) & (rep_s2.n_samples == _n)]["pooled_filled_error_h"]
+            _v = _v[np.isfinite(_v)].values
+            _x = _k + (_i - 1) * (_w + 0.04)
+            _c = _ramp[_n]
+            _bp = _ax.boxplot([_v], positions=[_x], widths=_w, showfliers=False, patch_artist=True,
+                              boxprops=dict(facecolor=_c, alpha=0.35, edgecolor=_c),
+                              medianprops=dict(color=_c, lw=2), whiskerprops=dict(color=_c),
+                              capprops=dict(color=_c))
+            for _line in _bp["medians"]:
+                _line.set_clip_on(False)
+            _ax.scatter(_x + _rng.uniform(-_w / 3, _w / 3, len(_v)), _v, s=8, color=_c,
+                        alpha=0.8, zorder=3, linewidths=0)
+    _ax.axhline(0, color="k", lw=0.8)
+    _ax.set_xticks(range(len(_depths)))
+    _ax.set_xticklabels([f"{int(_d / 1000)}k" for _d in _depths])
+    _ax.set_xlim(-0.6, len(_depths) - 0.4)
+    _ax.set_xlabel("UMI per cell")
+    _ax.set_ylabel(r"$\sigma_{\text{bio}}$ estimate $-$ truth [h]")
+    _truth = rep_s2["pooled_truth_h"].mean()
+    _ax.set_title(rf"4 timepoints, true $\sigma_{{\text{{bio}}}}$ = {_truth:.1f} h", fontsize=11)
+    _ax.legend(handles=[plt.Line2D([], [], color=_ramp[_n], lw=6, alpha=0.6, label=f"{_n} samples")
+                        for _n in _nsamp], fontsize=11, frameon=False, loc="upper right")
     return
 
 
@@ -638,7 +647,7 @@ def _(axs):
 @app.cell
 def _(axs, fig, labels_panels_mosaic, main_path):
     from scritmo.plot.panels_plot_helpers import save_files
-    figurename = 'S_FIGURE_1_v2'
+    figurename = 'S_FIGURE_1'
     labels_panels_mosaic(axs)
     save_files(fig, figurename, path=main_path + "plot/FIGURES/")
     # Example Usage:
@@ -654,7 +663,7 @@ def _(mo):
     # un-averaged response curve, one panel per seq-depth (POINT A diagnostic)
 
     Each panel: every population's sigma_data (12 per kappa, coloured by external time) plus the
-    per-kappa MEAN (black, == the panel-E point). Shows whether a panel-E outlier is one rogue
+    per-kappa MEAN (black, == the panel-C point). Shows whether a panel-C outlier is one rogue
     timepoint or the whole kappa lifting.
     """)
     return
@@ -678,12 +687,12 @@ def _(np, plot_path, plt, result2, sd_u):
             c=_sub["external_time"], cmap="twilight", s=45, alpha=0.8,
             edgecolors="none", vmin=0, vmax=24, zorder=3,
         )
-        # per-kappa mean (== panel-E averaged point) + RMS / variance-pool overlay
+        # per-kappa mean (== panel-C averaged point) + RMS / variance-pool overlay
         _m = _sub.groupby("true_std_h")["inf_population_std_h"].agg(
             mean="mean", rms=lambda s: np.sqrt(np.mean(s.values ** 2))
         ).reset_index().sort_values("true_std_h")
         _ax2.plot(_m["true_std_h"], _m["mean"], "-o", color="black", lw=2,
-                  ms=6, zorder=4, label="mean (panel E)")
+                  ms=6, zorder=4, label="mean (panel C)")
         _ax2.plot(_m["true_std_h"], _m["rms"], ":s", color="crimson", lw=1.5,
                   ms=5, zorder=4, label=r"$\sqrt{\langle\sigma^2\rangle}$ (scritmo pool)")
         _ax2.set_title(f"{int(_depth)} UMI/cell", fontsize=12)

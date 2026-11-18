@@ -21,19 +21,24 @@ export MPLBACKEND=Agg          # headless plotting
 OUT_DIR="_html_exports"
 mkdir -p "$OUT_DIR"
 
-# Notebooks to run (TABLE_genes writes .xlsx tables, not figures, but is included
+# Notebooks to run (the TABLE_* notebooks write tables, not figures, but are included
 # so a single command regenerates every artifact in this folder).
 NOTEBOOKS=(
-    FIGURE_1_v2.py
-    FIGURE_1_S_v2.py
-    FIGURE_MAMMAL.py
-    FIGURE_MAMMAL_S.py
-    FIGURE_DROSO.py
-    FIGURE_DROSO_S.py
-    FIGURE_IMMUNE.py
+    FIGURE_1.py
+    FIGURE_1_S.py
     FIGURE_CELLS_FISH.py
     FIGURE_CELLS_S.py
+    FIGURE_MAMMAL.py
+    FIGURE_MAMMAL_S.py
+    FIGURE_IMMUNE.py
+    FIGURE_DROSO.py
+    FIGURE_DROSO_S.py
+    FIGURE_FLASH_CIRC_S.py
+    FIGURE_UNCERTAINTY_S.py
+    FIGURE_SIGMA_BIO_FISH_S.py
+    FIGURE_SIGMA_BIO_RNASEQ_S.py
     TABLE_genes.py
+    TABLE_sigmas.py
 )
 
 ok=()

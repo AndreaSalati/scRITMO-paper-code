@@ -112,7 +112,7 @@ def _(RUN_SUFFIX, droso_result_path, pd, result_path):
 @app.cell
 def _(df_desync_big, df_desync_ccg, good_ct_mammal, pd):
     _frames = []
-    for _set_name, _df in [("Core clock", df_desync_ccg), ("Extended", df_desync_big)]:
+    for _set_name, _df in [("Clock-Reference", df_desync_ccg), ("Extended-Set", df_desync_big)]:
         _sub = _df[_df["context"].isin(good_ct_mammal)].copy()
         _sub["gene_set"] = _set_name
         _frames.append(_sub)
@@ -120,6 +120,7 @@ def _(df_desync_big, df_desync_ccg, good_ct_mammal, pd):
     tab_mammal = pd.concat(_frames, ignore_index=True)
     tab_mammal["celltype_name"] = (
         tab_mammal["celltype"].str.replace("_", " ", regex=False)
+        .str.replace("Lyve+", "Lyve1+", regex=False)
     )
     tab_mammal["organ_name"] = tab_mammal["organ"].str.capitalize()
     tab_mammal = tab_mammal.sort_values(

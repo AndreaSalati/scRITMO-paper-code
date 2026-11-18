@@ -285,6 +285,15 @@ def _(axs, fig, params_g_inf_1):
     _ax = axs['D']
     _ax.clear()
     params_g_inf_1.plot_circular(ax=_ax, time_units="CT")
+    # cosmetics: smaller CT labels with padding, radial ticks moved to an empty
+    # sector, gene names in italic and offset from their points
+    for _t in list(_ax.texts):
+        _t.remove()
+    for _gene, (_amp, _phase) in params_g_inf_1[["log2fc", "phase"]].iterrows():
+        _ax.annotate(_gene, (_phase, _amp), xytext=(-5, 5), textcoords="offset points", ha="right", fontsize=11, fontstyle="italic")
+    _ax.tick_params(axis="x", labelsize=12, pad=6)
+    _ax.tick_params(axis="y", labelsize=8)
+    _ax.set_rlabel_position(240)
 
     help(params_g_inf_1.plot_circular)
     fig
@@ -354,7 +363,9 @@ def _(res_df, sr):
 @app.cell
 def _(adata_1, params_g_inf_1, res_df, sr):
     mask = res_df.ext_time_hours < 30
-    sr.glm_gene_fit(adata_1[mask], phases=res_df[mask].pred_phase, genes=params_g_inf_1.index, layer=None)
+    # size factor = cell Area, as in experiments/smfish.py (4 genes: their count sum is not a library size)
+    sr.glm_gene_fit(adata_1[mask], phases=res_df[mask].pred_phase, genes=params_g_inf_1.index, layer=None,
+                    counts=adata_1[mask].obs.Area.values)
     return
 
 

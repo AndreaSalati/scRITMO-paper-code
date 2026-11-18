@@ -33,7 +33,7 @@ def _():
 
     # from helper_fn_claude import model_tempo, guide_tempo, train_tempo_model
     import scritmo.ml as cr
-    from scritmo.ml import ContextModel, MI, nmp
+    from scritmo.ml import ContextModel, nmp
     from scritmo.ml.utils import assemble_mp, circ_std_P, get_shift_y
     from scritmo.ml.trainer import train_ritmo
     from scritmo.plot.panels_plot_helpers import update_paper_figure, labels_panels_mosaic

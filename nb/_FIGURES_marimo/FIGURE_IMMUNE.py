@@ -163,7 +163,19 @@ def _(adata_2):
             return 'Other'
     adata_2.obs['simple_celltype'] = [simplify_celltype(ct) for ct in adata_2.obs['celltype']]
     adata_2.obs['simple_celltype'].value_counts()
-    return (simplify_celltype,)
+
+    # Display names for the figure labels only (data and result files keep the
+    # original annotation). The marker genes are Lyve1 and Ear2 ("Earl2" in the
+    # annotation is a typo: the gene in adata.var_names is Ear2).
+    def nice_name(celltype):
+        return (
+            str(celltype)
+            .replace('Earl2+', 'Ear2+')
+            .replace('Lyve+', 'Lyve1+')
+            .replace('Macrophage', 'Mac')
+        )
+    adata_2.obs['celltype_label'] = [nice_name(ct) for ct in adata_2.obs['celltype']]
+    return nice_name, simplify_celltype
 
 
 @app.cell
@@ -178,11 +190,13 @@ def _(adata_2, ccg_1, np):
 
 
 @app.cell
-def _(adata_2, axs, label_font, sr):
+def _(adata_2, axs, label_font, sns, sr):
     _ax = axs['A']
     _ax.clear()
-    sr.plot_dual_layer_hatch(data=adata_2.obs, x='celltype', y='Circadian Counts', hue='simple_celltype', kind='bar', estimator=len, errorbar=None, ax=_ax, rotation='breakline', xticks_fontsize=label_font)
+    sr.plot_dual_layer_hatch(data=adata_2.obs, x='celltype_label', y='Circadian Counts', hue='simple_celltype', kind='bar', estimator=len, errorbar=None, ax=_ax, rotation='breakline', xticks_fontsize=label_font)
     _ax.set_ylabel('Number of cells')
+    _ax.set_xlabel('')
+    sns.move_legend(_ax, 'upper left', title=None, fontsize=label_font)
     return
 
 
@@ -190,8 +204,9 @@ def _(adata_2, axs, label_font, sr):
 def _(adata_2, axs, label_font, sr):
     _ax = axs['B']
     _ax.clear()
-    sr.plot_dual_layer_hatch(data=adata_2.obs, x='celltype', y='Circadian Counts', hue='simple_celltype', kind='box', showfliers=False, rotation='breakline', xticks_fontsize=label_font, ax=_ax)
+    sr.plot_dual_layer_hatch(data=adata_2.obs, x='celltype_label', y='Circadian Counts', hue='simple_celltype', kind='box', showfliers=False, rotation='breakline', xticks_fontsize=label_font, ax=_ax)
     _ax.legend_.remove()
+    _ax.set_xlabel('')
     return
 
 
@@ -220,8 +235,9 @@ def _():
 def _(adata_2, axs, fig, sns):
     _ax = axs['C']
     _ax.clear()
-    sns.lineplot(data=adata_2.obs, x='ZTmod', y='Circadian Counts', hue='celltype', ci=None, ax=_ax)
+    sns.lineplot(data=adata_2.obs, x='ZTmod', y='Circadian Counts', hue='celltype_label', ci=None, ax=_ax)
     _ax.set_xlabel('External Time [h]')
+    sns.move_legend(_ax, 'upper right', title=None, fontsize=7)
     fig
     return
 
@@ -380,7 +396,7 @@ def _(par_ct, pd, sns):
 
 
 @app.cell
-def _(df_params, simplify_celltype, sr):
+def _(df_params, nice_name, simplify_celltype, sr):
     df_params_1 = sr.Beta(df_params)
     df_filtered = df_params_1.quick_filtering()
     all_celltypes = df_params_1['celltype'].unique()
@@ -389,15 +405,16 @@ def _(df_params, simplify_celltype, sr):
     df_plot = df_plot.groupby('celltype').size().reindex(all_celltypes, fill_value=0).reset_index()
     df_plot.columns = ['celltype', 'count']
     df_plot['simple_celltype'] = df_plot['celltype'].apply(simplify_celltype)
+    df_plot['celltype_label'] = df_plot['celltype'].apply(nice_name)
     return (df_plot,)
 
 
 @app.cell
 def _(axs, df_plot, fig, label_font, sr):
     _ax = axs['D']
-    sr.plot_dual_layer_hatch(ax=_ax, data=df_plot, x='celltype', y='count', kind='bar', hue='simple_celltype', rotation='breakline', show_color_legend=False, xticks_fontsize=label_font)
-    _ax.set_ylabel('Number of genes')
-    _ax.set_title('Number of Significantly rhythmic Core Clock Genes')
+    sr.plot_dual_layer_hatch(ax=_ax, data=df_plot, x='celltype_label', y='count', kind='bar', hue='simple_celltype', rotation='breakline', show_color_legend=False, xticks_fontsize=label_font)
+    _ax.set_ylabel(r'Number of rhythmic genes in $\mathit{Clock}$-$\mathit{Reference}$')
+    _ax.set_xlabel('')
     _ax.legend_.remove()
     # ax.set_xlabel("Celltype")nes")
     fig
@@ -480,13 +497,15 @@ def _(RUN_SUFFIX, pd):
 
 
 @app.cell
-def _(axs, df_res, label_font, simplify_celltype, sr):
+def _(axs, df_res, label_font, nice_name, simplify_celltype, sr):
     df_res['simple_context'] = df_res['context'].apply(simplify_celltype)
+    df_res['context_label'] = df_res['context'].apply(nice_name)
     _ax = axs['E']
     _ax.clear()
-    sr.plot_dual_layer_hatch(data=df_res, x='context', y='MAE', kind='box', hue='simple_context', ax=_ax, rotation='breakline', xticks_fontsize=label_font)
+    sr.plot_dual_layer_hatch(data=df_res, x='context_label', y='MAE', kind='box', hue='simple_context', ax=_ax, rotation='breakline', xticks_fontsize=label_font)
     _ax.legend_.remove()
-    _ax.set_ylabel('MAE [h]')
+    _ax.set_ylabel('AE [h]')
+    _ax.set_xlabel('')
     return
 
 
@@ -501,9 +520,10 @@ def _(df_res, rh):
 def _(axs, df_res, fig, label_font, sr):
     _ax = axs['F']
     _ax.clear()
-    sr.plot_dual_layer_hatch(data=df_res, x='context', y='post_std_c', kind='box', hue='simple_context', ax=_ax, rotation='breakline', xticks_fontsize=label_font)
+    sr.plot_dual_layer_hatch(data=df_res, x='context_label', y='post_std_c', kind='box', hue='simple_context', ax=_ax, rotation='breakline', xticks_fontsize=label_font)
     _ax.legend_.remove()
     _ax.set_ylabel('Posterior cSTD [h]')
+    _ax.set_xlabel('')
     fig
     return
 

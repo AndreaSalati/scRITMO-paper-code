@@ -250,7 +250,9 @@ def _(
     _ax.set_xticklabels(staggered_labels, rotation=0, fontsize=8)
     _ax.set_xlabel('')
     _ax.set_ylabel('Number of Cells')
-    _ax.axhline(130, color='black', linestyle='--', label='100 Cell Threshold')
+    _ax.axhline(130, color='black', linestyle='--')
+    sns.move_legend(_ax, 'upper right', title=None, fontsize=11)
+    sns.despine(ax=_ax)
     fig
     return
 
@@ -289,9 +291,11 @@ def _(adata_1, good_ct):
 
 
 @app.cell
-def _(good_ct):
+def _(good_ct, transform_string):
+    # cell type names without underscores, staggered on two levels
     good_ct_breakline = [
-        str(ct) if i % 2 == 0 else "\n" + str(ct) for i, ct in enumerate(good_ct)
+        transform_string(str(ct)) if i % 2 == 0 else "\n" + transform_string(str(ct))
+        for i, ct in enumerate(good_ct)
     ]
     good_ct_breakline
     return (good_ct_breakline,)
@@ -307,6 +311,8 @@ def _(adata_1, axs, custom_colors, fig, good_ct, good_ct_breakline, sns):
     _ax.set_xticklabels(good_ct_breakline, rotation=0)
     _ax.set_xlabel('')
     _ax.set_ylabel('Seq. Depth (UMI/cell)')
+    sns.move_legend(_ax, 'upper right', title=None, fontsize=10)
+    sns.despine(ax=_ax)
     fig
     return
 
@@ -336,10 +342,11 @@ def _(axs, fig, params_g_ref, sns):
     _ax = axs['C']
     _ax.clear()
     sns.barplot(x=nonlog_means.index, y=nonlog_means.values, ax=_ax)
-    _ax.set_xticklabels(_ax.get_xticklabels(), rotation=90)
+    _ax.set_xticklabels(_ax.get_xticklabels(), rotation=90, fontsize=6)
     _ax.set_xlabel('')
     _ax.set_yscale('log')
-    _ax.set_title('Baseline Expression (log10)')
+    _ax.set_ylabel('Baseline Expression (log10)')
+    sns.despine(ax=_ax)
     # ax.set_ylabel("log10(mean)")
     fig
     return
@@ -360,12 +367,16 @@ def _(adata_1):
 
 
 @app.cell
-def _(adata_1, axs, fig, good_ct_mask, sns):
+def _(adata_1, axs, fig, good_ct_mask, sns, transform_string):
     filtered_df = adata_1.obs[good_ct_mask].copy()
     filtered_df['celltype'] = filtered_df['celltype'].cat.remove_unused_categories()
     _ax = axs['D']
-    sns.lineplot(data=filtered_df, x='ZTmod', y='Circadian Counts', hue='celltype', ci=None, ax=_ax)
+    filtered_df['celltype_label'] = filtered_df['celltype'].astype(str).apply(transform_string)
+    sns.lineplot(data=filtered_df, x='ZTmod', y='Circadian Counts', hue='celltype_label', hue_order=sorted(filtered_df['celltype_label'].unique()), ci=None, ax=_ax)
     _ax.set_xlabel('External time [h]')
+    _ax.set_xticks(sorted(filtered_df['ZTmod'].unique()))
+    sns.move_legend(_ax, 'center left', title=None)
+    sns.despine(ax=_ax)
     fig
     return
 
@@ -574,11 +585,13 @@ def _(clean_context_names, df_res, good_ct, rh):
 
 
 @app.cell
-def _(axs, custom_colors, df_res_, fig, sr):
+def _(axs, custom_colors, df_res_, fig, sns, sr):
     _ax = axs['E']
     _ax.clear()
-    sr.plot_dual_layer_hatch(data=df_res_, x='celltype', y='post_std_h', hue='condition2', color_col='celltype_family', palette=custom_colors, kind='box', ax=_ax, hue_order=['LD', 'DD'], showfliers=False, xticks_col='celltype_name', rotation=30, show_color_legend=False)
+    sr.plot_dual_layer_hatch(data=df_res_, x='celltype', y='post_std_h', hue='condition2', color_col='celltype_family', palette=custom_colors, kind='box', ax=_ax, hue_order=['LD', 'DD'], showfliers=False, xticks_col='celltype_name', rotation='breakline', show_color_legend=False)
     _ax.set_ylabel('sc Posterior cSTD [h]')
+    _ax.set_xlabel('')
+    sns.despine(ax=_ax)
     fig  # The binary split (Light/Dark)  # The base color category  # Your color dict  # <--- Box mode  # Explicit order ensures Light/Dark logic matches  # kwargs passed to seaborn
     return
 

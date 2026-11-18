@@ -82,33 +82,13 @@ def _run_condition(task):
         "Bio_cSTD": "Bio_cSTD_h", "ext_time_hours": "external_time",
     })
 
-    # Optional phase-resolved ("harmonic") technical floor, computed from the SAME trained cmodel
-    # (inference is shared -- only the floor differs), so this is an apples-to-apples comparison at
-    # ~no extra training cost. Same constant seq_depth offset (library_size_vec) as the sim twin.
-    if cfg["harmonic"]:
-        dh = estimate_desync(
-            res["cmodel"], adata, ext_phase=adata.obs["true_phase"].values,
-            n_sim_runs=1, device=cfg["device"],          # 1 grid run/point; the OLS fit denoises
-            sigma_tech_method="harmonic",
-            n_grid=cfg["n_grid"], n_cells_per_gridpoint=cfg["n_cells_per_gridpoint"],
-            library_size_vec=np.full(n_cells, float(depth)),
-            posterior_cell_chunk=cfg["posterior_cell_chunk"],
-        )[["context", "sample_name", "Technical_cSTD", "Bio_cSTD"]].rename(columns={
-            "Technical_cSTD": "Technical_cSTD_h_harmonic", "Bio_cSTD": "Bio_cSTD_h_harmonic",
-        })
-        d = d.merge(dh, on=["context", "sample_name"], how="left")
-
     d["kappa"] = float(kappa); d["seq_depth"] = int(depth)
     d["true_std_h"] = true_std_h; d["seed"] = int(seed)
     return d
 
 
 def _aggregate(pop):
-    """Variance-pool sigma_bio over populations -> per (kappa, seq_depth) response curve.
-
-    When the harmonic floor was also computed (`Technical_cSTD_h_harmonic` present), pool it the
-    SAME way and emit parallel `*_harmonic` columns so the comparison notebook can overlay both
-    floors against the same true sigma_bio."""
+    """Variance-pool sigma_bio over populations -> per (kappa, seq_depth) response curve."""
     pop = pop.copy()
     pop["Data_var_h"] = pop["Data_cSTD_h"] ** 2
     pop["Technical_var_h"] = pop["Technical_cSTD_h"] ** 2
@@ -116,20 +96,11 @@ def _aggregate(pop):
                     Technical_var_h=("Technical_var_h", "mean"),
                     AE=("MAE", "mean"),
                     true_std_h=("true_std_h", "first"))
-    has_harm = "Technical_cSTD_h_harmonic" in pop.columns
-    if has_harm:
-        pop["Technical_var_h_harmonic"] = pop["Technical_cSTD_h_harmonic"] ** 2
-        agg_spec["Technical_var_h_harmonic"] = ("Technical_var_h_harmonic", "mean")
     agg = pop.groupby(["kappa", "seq_depth"]).agg(**agg_spec).reset_index()
     agg["Data_cSTD_h"] = np.sqrt(agg["Data_var_h"])
     agg["Technical_cSTD_h"] = np.sqrt(agg["Technical_var_h"])
     agg["Bio_cSTD_h"] = np.sqrt((agg["Data_cSTD_h"] ** 2 - agg["Technical_cSTD_h"] ** 2).clip(lower=0))
     agg["Bio_cSTD_error_h"] = np.abs(agg["Bio_cSTD_h"] - agg["true_std_h"])
-    if has_harm:
-        agg["Technical_cSTD_h_harmonic"] = np.sqrt(agg["Technical_var_h_harmonic"])
-        agg["Bio_cSTD_h_harmonic"] = np.sqrt(
-            (agg["Data_cSTD_h"] ** 2 - agg["Technical_cSTD_h_harmonic"] ** 2).clip(lower=0))
-        agg["Bio_cSTD_error_h_harmonic"] = np.abs(agg["Bio_cSTD_h_harmonic"] - agg["true_std_h"])
     agg["seq_depth"] = agg["seq_depth"].astype(int)
     return agg
 
@@ -159,16 +130,6 @@ def main():
     ap.add_argument("--workers", type=int, default=5, help="parallel worker processes")
     ap.add_argument("--seed", type=int, default=None,
                     help="base seed (per-condition seed = base + index); random if omitted")
-    ap.add_argument("--harmonic", action="store_true",
-                    help="ALSO compute the phase-resolved 'harmonic' technical floor from the same "
-                         "trained model (shared inference) and emit parallel *_harmonic columns; "
-                         "writes *_harmonic.csv. Compare vs the single-phi simulation floor.")
-    ap.add_argument("--n-grid", type=int, default=24,
-                    help="(harmonic) number of common-phase grid points over [0, 2pi). Raised "
-                         "12 -> 24 on 2026-08-11 with the wider harmonic_orders=(1,2,3) floor "
-                         "basis (7 coefficients), so the OLS is not over-parametrised.")
-    ap.add_argument("--n-cells-per-gridpoint", type=int, default=1000,
-                    help="(harmonic) twin cells simulated per grid point")
     args = ap.parse_args()
 
     base_seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "little") % (2**31)
@@ -179,15 +140,8 @@ def main():
     cfg = dict(n_pop=args.n_pop, n_epochs=args.n_epochs, n_sim_runs=args.n_sim_runs,
                n_theta_post=args.n_theta_post, k_beta=args.k_beta, dispersion=args.dispersion,
                device=args.device, kill_amps=args.kill_amps,
-               posterior_cell_chunk=args.posterior_cell_chunk,
-               harmonic=args.harmonic, n_grid=args.n_grid,
-               n_cells_per_gridpoint=args.n_cells_per_gridpoint)
-    suffix = ("_harmonic" if args.harmonic else "") \
-        + ("" if args.kill_amps else "_nokillamps")
-    if args.harmonic:
-        print(f">>> harmonic floor ON (n_grid={args.n_grid}, "
-              f"n_cells_per_gridpoint={args.n_cells_per_gridpoint}); computed alongside the "
-              f"simulation floor from the same model; outputs suffixed '{suffix}'")
+               posterior_cell_chunk=args.posterior_cell_chunk)
+    suffix = "" if args.kill_amps else "_nokillamps"
     if not args.kill_amps:
         print(f">>> kill_amps=False: keeping template amplitudes; outputs suffixed '{suffix}'")
 

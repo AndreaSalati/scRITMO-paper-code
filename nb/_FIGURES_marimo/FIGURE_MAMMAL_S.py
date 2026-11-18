@@ -295,7 +295,7 @@ def _(adata, axs, good_ct, organ_colors, sr):
     adata.obs['new_celltype2'] = adata.obs['new_celltype2'].astype(str)
     adata.obs['organ_ncelltype'] = adata.obs['organ_ncelltype'].astype(str)
     mm = adata.obs['new_celltype2'] == 'Lyve+ Macrophage'
-    adata.obs['new_celltype2'][mm] = 'Lyve+ Mac'
+    adata.obs['new_celltype2'][mm] = 'Lyve1+ Mac'
     sr.plot_dual_layer_hatch(data=adata.obs[adata.obs.organ_ncelltype.isin(good_ct)], x='organ_ncelltype', y='s_counts', hue='organ_ncelltype', color_col='organ', palette=organ_colors, kind='box', ax=_ax, xticks_col='new_celltype2', rotation='breakline', add_pvalues=False, hatch_density='', showfliers=False, remove_hatch_legend=True)
     _ax.set_yscale('log')
     _ax.set_ylabel('Seq. depth (UMI/cell)')  # The base color category  # Your color dict
@@ -316,7 +316,7 @@ def _(df_res, rh):
 
     df_res["celltype1"] = [" ".join(x.split("_")[1:]) for x in df_res["context"]]
     df_res["celltype1"] = [
-        "Lyve+ Mac" if x == "Lyve+ Macrophage" else x for x in df_res["celltype1"]
+        "Lyve1+ Mac" if x == "Lyve+ Macrophage" else x for x in df_res["celltype1"]
     ]
     return
 
@@ -363,7 +363,7 @@ def _(df_concat, rh):
 
     df_concat["celltype1"] = [" ".join(x.split("_")[1:]) for x in df_concat["context"]]
     df_concat["celltype1"] = [
-        "Lyve+ Mac" if x == "Lyve+ Macrophage" else x for x in df_concat["celltype1"]
+        "Lyve1+ Mac" if x == "Lyve+ Macrophage" else x for x in df_concat["celltype1"]
     ]
     return
 
@@ -387,7 +387,7 @@ def _(axs, df_concat, fig, good_ct, organ_colors, sr):
     _ax = axs['B']
     _ax.clear()
     df_concat_1 = df_concat[df_concat.context.isin(good_ct)].copy()
-    sr.plot_dual_layer_hatch(data=df_concat_1, x='context', y='post_std_h', hue='set_type', color_col='organ', palette=organ_colors, kind='box', ax=_ax, showfliers=False, xticks_col='celltype1', rotation='breakline', show_color_legend=False)
+    sr.plot_dual_layer_hatch(data=df_concat_1, x='context', y='post_std_h', hue='set_type2', color_col='organ', palette=organ_colors, kind='box', ax=_ax, showfliers=False, xticks_col='celltype1', rotation='breakline', show_color_legend=False)
     _ax.set_ylabel('Posterior cSTD [h]')
     fig
     return (df_concat_1,)
@@ -597,10 +597,16 @@ def _(axs, df_res, fig, plot_phase_polar_population_strat):
     # ct = "SKIN_Lyve+_Macrophage"
     _ax = axs['E']
     _ax.clear()
-    plot_phase_polar_population_strat(df_res, ct=ct, val='high', ax=_ax, show_legend=True)
+    plot_phase_polar_population_strat(df_res, ct=ct, val='high', ax=_ax, show_legend=True, title_fontisize=12)
+    # one legend for E and F, placed between the two panels so it does not cover the phase labels
+    _leg = _ax.get_legend()
+    if _leg is not None:
+        _leg.set_title('ZT')
+        _leg.set_loc('upper left')
+        _leg.set_bbox_to_anchor((1.1, 1.15))
     _ax = axs['F']
     _ax.clear()
-    plot_phase_polar_population_strat(df_res, ct=ct, val='low', ax=_ax, show_legend=True)
+    plot_phase_polar_population_strat(df_res, ct=ct, val='low', ax=_ax, show_legend=False, title_fontisize=12)
     fig
     return
 
@@ -703,6 +709,9 @@ def _(time_df_melted):
     time_df_melted["method"] = time_df_melted["method"].replace(
         {"RITMO": "scRitmo", "TEMPO": "Tempo"}
     )
+    time_df_melted["celltype_name"] = time_df_melted["celltype_name"].replace(
+        {"Lyve+ Macrophage": "Lyve1+ Mac"}
+    )
 
 
     time_df_melted.head()
@@ -710,13 +719,14 @@ def _(time_df_melted):
 
 
 @app.cell
-def _(axs, fig, good_ct, organ_colors, sr, time_df_melted):
+def _(axs, fig, good_ct, organ_colors, sns, sr, time_df_melted):
     time_df__ = time_df_melted[time_df_melted['celltype'].isin(good_ct)]
     _ax = axs['G']
     _ax.clear()
     sr.plot_dual_layer_hatch(data=time_df__, x='celltype', y='time', hue='method', color_col='organ', palette=organ_colors, kind='bar', ax=_ax, hue_order=['scRitmo', 'Tempo'], xticks_col='celltype_name', rotation='breakline', add_pvalues=False)
     _ax.set_ylabel('Run Time (s)')
-    # ax.get_legend().set_title("Library size")
+    # legend above the axes so it does not cover the bars
+    sns.move_legend(_ax, 'lower center', bbox_to_anchor=(0.5, 1.0), ncol=3, fontsize=9, frameon=False, columnspacing=1.0, handletextpad=0.4)
     fig  # The binary split (Light/Dark)  # The base color category  # Your color dict  # <--- Box mode  # Explicit order ensures Light/Dark logic matches
     return
 

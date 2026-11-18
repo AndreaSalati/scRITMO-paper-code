@@ -6,7 +6,6 @@ import seaborn as sns
 import scritmo.ml as cr
 from scritmo import rh, w
 from scritmo.ml import ContextModel, train_ritmo, warmup_and_train
-from scritmo.ml import MI
 from statannotations.Annotator import Annotator
 import pickle
 from scritmo.ml.analysis_utils import create_results_dataframe

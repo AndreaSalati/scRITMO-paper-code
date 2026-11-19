@@ -1,5 +1,5 @@
 """
-Machine-independent path resolution for the nb/_FIGURES_marimo/ figure notebooks.
+Machine-independent path resolution for the figures/ figure notebooks.
 
 Same idea as review/scripts/paths.py, but simpler: every path these figure
 notebooks touch lives INSIDE context_repo, so the repo root is resolved from
@@ -28,11 +28,11 @@ working unchanged.
 
 import os
 
-# this file lives at <context_repo>/nb/_FIGURES_marimo/paths.py
-# -> the repo root is two directories up.
+# this file lives at <repo>/figures/paths.py
+# -> the repo root is one directory up.
 REPO = (
     os.path.abspath(
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     )
     + os.sep
 )

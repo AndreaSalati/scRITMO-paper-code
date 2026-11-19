@@ -34,7 +34,7 @@ def _():
     _HERE = os.path.dirname(os.path.abspath(__file__))
     if _HERE not in sys.path:
         sys.path.insert(0, _HERE)
-    from paths import REPO  # nb/_FIGURES_marimo/paths.py (repo root, trailing slash)
+    from paths import REPO  # figures/paths.py (repo root, trailing slash)
 
     # outputs of experiments/sim_sigma_bio_ramp/
     RES2 = REPO + "results/sigma_bio_ramp/"

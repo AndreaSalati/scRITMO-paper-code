@@ -7,10 +7,10 @@ non-clock rhythmic genes to colour them by pathway, and draws a polar
 amplitude(log2FC)-vs-phase scatter with the clock genes as a reference.
 
 This is the missing 'E' panel of FIGURE_CELLS_FISH. It is kept OUT of the marimo
-batch (nb/_FIGURES_marimo/run_all_figures.sh) because the Enrichr call needs
+batch (figures/run_all_figures.sh) because the Enrichr call needs
 network access; run it on its own when regenerating the panel:
 
-    conda run -n torch python nb/_FIGURES_marimo/FIGURE_CELLS_panelE_goterm.py
+    conda run -n torch python figures/FIGURE_CELLS_panelE_goterm.py
 
 Input  : results/unsync_cells/3T3/3t3_flash_rgenes_nokillamps.csv
 Output : plot/FIGURES/FIGURE_CELLS_panelE.{pdf,svg}

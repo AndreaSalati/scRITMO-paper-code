@@ -43,7 +43,7 @@ def _():
     _HERE = os.path.dirname(os.path.abspath(__file__))
     if _HERE not in _sys.path:
         _sys.path.insert(0, _HERE)
-    from paths import REPO  # nb/_FIGURES_marimo/paths.py (repo root, trailing slash)
+    from paths import REPO  # figures/paths.py (repo root, trailing slash)
 
     RESULTS = REPO + "results/review/"  # outputs of experiments/review/run_sc_diagnostics.py
     SEPARATE = REPO + "results/separate/"

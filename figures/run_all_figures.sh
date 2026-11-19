@@ -12,10 +12,10 @@
 # continues and reports them at the end).
 #
 # Run from anywhere with the `torch` conda env, e.g.:
-#   conda run -n torch bash nb/_FIGURES_marimo/run_all_figures.sh
-# (or `conda activate torch` first, then bash nb/_FIGURES_marimo/run_all_figures.sh).
+#   conda run -n torch bash figures/run_all_figures.sh
+# (or `conda activate torch` first, then bash figures/run_all_figures.sh).
 
-cd "$(dirname "$0")"            # nb/_FIGURES_marimo
+cd "$(dirname "$0")"            # figures
 export MPLBACKEND=Agg          # headless plotting
 
 OUT_DIR="_html_exports"

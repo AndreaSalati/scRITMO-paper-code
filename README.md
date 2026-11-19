@@ -32,7 +32,7 @@ scRITMO-paper-code/
 │   ├── review/             #   FLASH-seq φ_g nulls (Fig S6), per-cell uncertainty (Fig S7) -> results/review/
 │   │                       #   + shared helpers (paths.py, _sim_common.py, run_disease_disentangle.py)
 │   └── extra/              #   auxiliary / diagnostic scripts
-└── nb/_FIGURES_marimo/     # marimo notebooks that assemble the paper figures (read results only)
+└── figures/                # marimo notebooks that assemble the paper figures (read results only)
     ├── paths.py
     ├── FIGURE_*.py         #   one notebook per figure / supplement
     ├── TABLE_genes.py      #   gene-parameter table
@@ -46,7 +46,7 @@ were added during peer review. Each resolves its paths from its own location
 absolute path.
 
 The two layers are decoupled: **`experiments/` produces** the CSV/PKL outputs
-under `results/`; the **`nb/_FIGURES_marimo/` notebooks only read** those outputs
+under `results/`; the **`figures/` notebooks only read** those outputs
 and render the panels. No figure notebook runs inference.
 
 ## Setup
@@ -67,7 +67,7 @@ The raw and preprocessed AnnData objects, gene-parameter pickles, and the
 inference outputs are **archived on Zenodo**:
 https://zenodo.org/records/21240566
 
-Both `experiments/paths.py` and `nb/_FIGURES_marimo/paths.py` resolve the repo
+Both `experiments/paths.py` and `figures/paths.py` resolve the repo
 root from their own location and expect the data laid out under the repo root as:
 
 ```
@@ -109,13 +109,13 @@ Download the Zenodo archive and unpack `data/` (and, to skip recomputation,
 2. **Build the figures.** Each notebook can be opened interactively
 
    ```bash
-   marimo edit nb/_FIGURES_marimo/FIGURE_MAMMAL.py
+   marimo edit figures/FIGURE_MAMMAL.py
    ```
 
    or the whole set regenerated headlessly:
 
    ```bash
-   bash nb/_FIGURES_marimo/run_all_figures.sh
+   bash figures/run_all_figures.sh
    ```
 
    Panels are written to `plot/FIGURES/` as paired `.svg` + `.pdf`.

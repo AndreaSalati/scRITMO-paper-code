@@ -1,7 +1,7 @@
 """
 Machine-independent path resolution for the experiments/ run scripts.
 
-Same idea as nb/_FIGURES_marimo/paths.py: every path the figure-generating
+Same idea as figures/paths.py: every path the figure-generating
 experiments touch lives INSIDE context_repo, so the repo root is resolved from
 THIS file's own location -- it works on beast, mac, or any fresh clone with no
 hardcoded /home/... or /Users/... path and no registry to maintain.
